@@ -588,7 +588,7 @@ final class AppPlayer: ObservableObject {
     /// Від'єднати YouTube Music: прибрати вхід і бібліотеку з пам'яті (файли офлайну лишаються).
     func disconnect() {
         player.pause()
-        try? FileManager.default.removeItem(at: YTDLP.supportDir.appendingPathComponent("cookies.txt"))
+        YTDLP.resetLogin()
         UserDefaults.standard.set(false, forKey: "connected")
         playlists = []; tracks = []; library = []; queue = []; index = nil
         state = .disconnected

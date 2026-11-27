@@ -9,8 +9,8 @@ struct SettingsView: View {
     @ObservedObject var face: FaceModel
     var close: () -> Void
 
-    enum Tab: String, CaseIterable { case accounts = "Облікові записи", storage = "Сховище", playback = "Відтворення" }
-    @State private var tab: Tab = .accounts
+    enum Tab: String, CaseIterable { case budby = "Budby", accounts = "Акаунти", storage = "Сховище", playback = "Відтворення" }
+    @State private var tab: Tab = .budby
     @State private var managing = false
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,6 +25,7 @@ struct SettingsView: View {
             ScrollView {
                 Group {
                     switch tab {
+                    case .budby: BudbyTab(player: player, face: face)
                     case .accounts: AccountsTab(player: player, spotify: spotify, face: face)
                     case .storage:
                         if managing { OfflineManager(player: player) { managing = false } }
@@ -77,8 +78,6 @@ private struct AccountsTab: View {
     @ObservedObject var player: AppPlayer
     @ObservedObject var spotify: SpotifyLibrary
     @ObservedObject var face: FaceModel
-    @State private var browser = YTDLP.browser
-    private let browsers = [("chrome", "Chrome"), ("safari", "Safari"), ("brave", "Brave"), ("edge", "Edge"), ("firefox", "Firefox")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -89,24 +88,21 @@ private struct AccountsTab: View {
                     Spacer()
                     status(player.state == .ready, player.state == .connecting)
                 }
-                HStack {
-                    Text("Вхід із браузера").font(.system(size: 11)).foregroundStyle(.secondary)
-                    Spacer()
-                    Picker("", selection: $browser) {
-                        ForEach(browsers, id: \.0) { Text($0.1).tag($0.0) }
-                    }
-                    .labelsHidden().fixedSize()
-                    .onChange(of: browser) { _, b in YTDLP.browser = b; player.connect() }
+                if player.state == .ready, let name = YTDLP.displayName(YTDLP.browser) {
+                    Label("Вхід знайдено в \(name)", systemImage: "checkmark.seal").font(.system(size: 11)).foregroundStyle(.secondary)
+                } else if player.state != .ready {
+                    Text("Budby сам знайде браузер, де ти залогінений у YouTube Music.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 10) {
-                    Button(player.state == .ready ? "Перепідключити" : "Під'єднати") { player.connect() }
+                    Button(player.state == .ready ? "Перепідключити" : "Під'єднати") { YTDLP.resetLogin(); player.connect() }
                         .buttonStyle(.glass)
                     if player.state == .ready {
                         Button("Від'єднати") { player.disconnect() }
                             .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }
-                Text("Budby бере вхід із браузера, де ти залогінений у YouTube Music. Офлайн-музика при від'єднанні лишається.")
+                Text("Перепідключи, якщо змінив браузер чи акаунт. Офлайн-музика при від'єднанні лишається.")
                     .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
             card {
@@ -146,68 +142,25 @@ private struct AccountsTab: View {
 private struct StorageTab: View {
     @ObservedObject var player: AppPlayer
     var manage: () -> Void
-    @State private var confirmClear = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            usage
-            card {
-                sectionTitle("Тимчасове сховище",
-                             "Сюди Budby сам складає прослухане — грає миттєво й без інтернету. Найстаріше прибирається саме.")
-                Presets(options: [0, 1, 3, 5, 10], value: $player.cacheLimitGB) { $0 == 0 ? "Вимк." : "\($0) ГБ" }
-                Button(confirmClear ? "Точно очистити? Натисни ще раз" : "Очистити тимчасове сховище (\(size(player.storage.cacheBytes)))") {
-                    if confirmClear { player.clearCache(); confirmClear = false } else { confirmClear = true }
-                }
-                .buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(confirmClear ? .orange : .secondary)
-                .disabled(player.storage.cacheBytes == 0)
-            }
-            card {
-                Toggle(isOn: $player.smartDownload) {
-                    sectionTitle("🧠 Розумне завантаження",
-                                 "Budby сам тримає офлайн те, що ти найімовірніше захочеш послухати: свіжі лайки, улюблене з історії й добірку «✨ Від Budby».")
-                }
-                .toggleStyle(.switch).controlSize(.mini)
-                if player.smartDownload {
-                    Text("Ліміт офлайн-сховища").font(.system(size: 11)).foregroundStyle(.secondary)
-                    Presets(options: [2, 5, 10, 20, 50], value: $player.smartLimitGB) { "\($0) ГБ" }
-                    HStack(spacing: 4) {
-                        if player.smartBusy { ProgressView().controlSize(.mini) }
-                        Text("Розумно завантажено: \(player.storage.smartCount) треків · \(size(player.storage.smartBytes))")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
-                    }
-                    Text("Те, що ти зберіг сам, теж рахується в ліміт, але ніколи не видаляється.")
-                        .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("Вимкнено — офлайн займає скільки завгодно, і там лише те, що ти зберіг сам.")
-                        .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
-                }
-                Button(action: manage) {
-                    HStack {
-                        Text("Керувати офлайн-сховищем").font(.system(size: 11, weight: .semibold))
-                        Spacer()
-                        Text(size(player.storage.offlineBytes)).font(.system(size: 10)).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.system(size: 10))
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            card {
-                Toggle(isOn: $player.highQuality) {
-                    sectionTitle("Висока якість завантаження",
-                                 player.highQuality ? "до 256 kbps (з YouTube Music Premium)" : "128 kbps — удвічі менше місця")
-                }
-                .toggleStyle(.switch).controlSize(.mini)
-            }
+            StorageUsage(player: player)
+            SettingRow(key: .cacheLimit, player: player)
+            SettingRow(key: .smartDownload, player: player, manage: manage)
+            SettingRow(key: .quality, player: player)
         }
         .onAppear { player.refreshStorage() }
     }
+}
 
-    private var usage: some View {
+/// Смужка заповнення: офлайн, тимчасове, вільне місце.
+private struct StorageUsage: View {
+    @ObservedObject var player: AppPlayer
+    var body: some View {
         let s = player.storage
         let total = max(1, Double(s.offlineBytes + s.cacheBytes + s.freeBytes))
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             GeometryReader { g in
                 HStack(spacing: 2) {
                     Capsule().fill(mint).frame(width: max(s.offlineBytes > 0 ? 3 : 0, g.size.width * Double(s.offlineBytes) / total))
@@ -317,34 +270,164 @@ private struct OfflineManager: View {
 
 private struct PlaybackTab: View {
     @ObservedObject var player: AppPlayer
-    @AppStorage("startTab") private var startTab = "last"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SettingRow(key: .startTab, player: player)
+            SettingRow(key: .smartVolume, player: player)
+            SettingRow(key: .offlineOnly, player: player)
+        }
+    }
+}
+
+// MARK: - Budby: автозапуск, мова й нещодавно змінене
+
+private struct BudbyTab: View {
+    @ObservedObject var player: AppPlayer
+    @ObservedObject var face: FaceModel
+    @State private var launchAtLogin = LoginItem.isEnabled
+    @State private var needsApproval = LoginItem.needsApproval
+    @AppStorage("language") private var language = "uk"
+    @AppStorage("recentSettings") private var recentRaw = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             card {
-                sectionTitle("Вкладка при запуску", "Що показувати, коли відкриваєш Budby після запуску.")
-                Presets(options: ["last", "app", "spotify", "browser"], value: $startTab) {
-                    switch $0 { case "app": "YouTube"; case "spotify": "Spotify"; case "browser": "Браузер"; default: "Остання" }
+                Toggle(isOn: Binding(get: { launchAtLogin }, set: { on in
+                    LoginItem.set(on)
+                    launchAtLogin = LoginItem.isEnabled
+                    needsApproval = LoginItem.needsApproval
+                })) {
+                    sectionTitle("Запускати разом із Mac", "Budby прокидається в треї щоразу, коли ти входиш у систему.")
+                }
+                .toggleStyle(.switch).controlSize(.mini)
+                if needsApproval {
+                    Button("Дозволити в Параметрах → Об'єкти входу") { LoginItem.openSettings() }
+                        .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
                 }
             }
             card {
-                Toggle(isOn: $player.smartVolume) {
+                sectionTitle("Мова")
+                PillPicker(["uk", "en"], selection: $language) { l in
+                    Text(l == "uk" ? "Українська" : "English · скоро")
+                }
+                .onChange(of: language) { _, l in if l != "uk" { language = "uk" } }   // інші мови — згодом
+            }
+            let recent = RecentSettings.list(recentRaw)
+            if !recent.isEmpty {
+                Text("Нещодавно змінені").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 2)
+                ForEach(recent, id: \.self) { k in SettingRow(key: k, player: player) }
+            }
+        }
+        .onAppear { launchAtLogin = LoginItem.isEnabled; needsApproval = LoginItem.needsApproval }
+    }
+}
+
+// MARK: - Окремі налаштування (однакові у своїй вкладці й у «Нещодавно змінених»)
+
+enum SettingKey: String, CaseIterable { case cacheLimit, smartDownload, quality, startTab, smartVolume, offlineOnly }
+
+/// Останні змінені налаштування (найновіше — першим, до 4).
+enum RecentSettings {
+    static func record(_ k: SettingKey) {
+        let d = UserDefaults.standard
+        var list = list(d.string(forKey: "recentSettings") ?? "").filter { $0 != k }
+        list.insert(k, at: 0)
+        d.set(list.prefix(4).map(\.rawValue).joined(separator: ","), forKey: "recentSettings")
+    }
+
+    static func list(_ raw: String) -> [SettingKey] {
+        raw.split(separator: ",").compactMap { SettingKey(rawValue: String($0)) }
+    }
+}
+
+/// Binding, що запам'ятовує зміну як «нещодавну».
+private func tracked<T>(_ b: Binding<T>, _ k: SettingKey) -> Binding<T> {
+    Binding(get: { b.wrappedValue }, set: { b.wrappedValue = $0; RecentSettings.record(k) })
+}
+
+private struct SettingRow: View {
+    let key: SettingKey
+    @ObservedObject var player: AppPlayer
+    var manage: (() -> Void)? = nil
+    @AppStorage("startTab") private var startTab = "last"
+    @State private var confirmClear = false
+
+    var body: some View {
+        switch key {
+        case .cacheLimit:
+            card {
+                sectionTitle("Тимчасове сховище",
+                             "Сюди Budby сам складає прослухане — грає миттєво й без інтернету. Найстаріше прибирається саме.")
+                Presets(options: [0, 1, 3, 5, 10], value: tracked($player.cacheLimitGB, .cacheLimit)) { $0 == 0 ? "Вимк." : "\($0) ГБ" }
+                Button(confirmClear ? "Точно очистити? Натисни ще раз" : "Очистити тимчасове сховище (\(size(player.storage.cacheBytes)))") {
+                    if confirmClear { player.clearCache(); confirmClear = false; RecentSettings.record(.cacheLimit) }
+                    else { confirmClear = true }
+                }
+                .buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(confirmClear ? .orange : .secondary)
+                .disabled(player.storage.cacheBytes == 0)
+            }
+        case .smartDownload:
+            card {
+                Toggle(isOn: tracked($player.smartDownload, .smartDownload)) {
+                    sectionTitle("🧠 Розумне завантаження",
+                                 "Budby сам тримає офлайн те, що ти найімовірніше захочеш послухати: свіжі лайки, улюблене з історії й добірку «✨ Від Budby».")
+                }
+                .toggleStyle(.switch).controlSize(.mini)
+                if player.smartDownload {
+                    Text("Ліміт офлайн-сховища").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Presets(options: [2, 5, 10, 20, 50], value: tracked($player.smartLimitGB, .smartDownload)) { "\($0) ГБ" }
+                    HStack(spacing: 4) {
+                        if player.smartBusy { ProgressView().controlSize(.mini) }
+                        Text("Розумно завантажено: \(player.storage.smartCount) треків · \(size(player.storage.smartBytes))")
+                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                    }
+                } else {
+                    Text("Вимкнено — офлайн займає скільки завгодно, і там лише те, що ти зберіг сам.")
+                        .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                }
+                if let manage {
+                    Button(action: manage) {
+                        HStack {
+                            Text("Керувати офлайн-сховищем").font(.system(size: 11, weight: .semibold))
+                            Spacer()
+                            Text(size(player.storage.offlineBytes)).font(.system(size: 10)).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.system(size: 10))
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        case .quality:
+            card {
+                Toggle(isOn: tracked($player.highQuality, .quality)) {
+                    sectionTitle("Висока якість завантаження",
+                                 player.highQuality ? "до 256 kbps (з YouTube Music Premium)" : "128 kbps — удвічі менше місця")
+                }
+                .toggleStyle(.switch).controlSize(.mini)
+            }
+        case .startTab:
+            card {
+                sectionTitle("Вкладка при запуску", "Що показувати, коли відкриваєш Budby після запуску.")
+                Presets(options: ["last", "app", "spotify", "browser"], value: tracked($startTab, .startTab)) {
+                    switch $0 { case "app": "YouTube"; case "spotify": "Spotify"; case "browser": "Браузер"; default: "Остання" }
+                }
+            }
+        case .smartVolume:
+            card {
+                Toggle(isOn: tracked($player.smartVolume, .smartVolume)) {
                     sectionTitle("✨ Розумна гучність", "Плавно підсилює кульмінації треків (до +3 дБ, без хрипу).")
                 }
                 .toggleStyle(.switch).controlSize(.mini)
             }
+        case .offlineOnly:
             card {
-                Toggle(isOn: $player.offlineOnly) {
+                Toggle(isOn: tracked($player.offlineOnly, .offlineOnly)) {
                     sectionTitle("Грати лише завантажене", "Для літака чи мобільного інтернету — решта пропускається.")
                 }
                 .toggleStyle(.switch).controlSize(.mini)
-            }
-            card {
-                HStack {
-                    sectionTitle("Мова", "Українська")
-                    Spacer()
-                    Text("скоро більше").font(.system(size: 10)).foregroundStyle(.tertiary)
-                }
             }
         }
     }

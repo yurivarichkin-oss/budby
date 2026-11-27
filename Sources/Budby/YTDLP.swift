@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// Обгортка над yt-dlp: бібліотека YouTube Music і посилання на звук.
@@ -13,15 +14,21 @@ enum YTDLP {
         }
     }
 
-    /// Браузер, з якого беремо вхід у YouTube Music.
-    static var browser: String {
-        get { UserDefaults.standard.string(forKey: "cookieBrowser") ?? "chrome" }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "cookieBrowser")
-            // новий браузер — новий вхід
-            try? FileManager.default.removeItem(at: supportDir.appendingPathComponent("cookies.txt"))
-        }
+    /// Браузер, з якого взято вхід у YouTube Music (визначається автоматично).
+    static var browser: String? {
+        get { UserDefaults.standard.string(forKey: "cookieBrowser") }
+        set { UserDefaults.standard.set(newValue, forKey: "cookieBrowser") }
     }
+
+    /// Браузери, які розуміє yt-dlp: (назва для yt-dlp, назва для людей, bundle id).
+    static let browsers: [(id: String, name: String, bundle: String)] = [
+        ("chrome", "Chrome", "com.google.Chrome"), ("brave", "Brave", "com.brave.Browser"),
+        ("edge", "Edge", "com.microsoft.edgemac"), ("firefox", "Firefox", "org.mozilla.firefox"),
+        ("vivaldi", "Vivaldi", "com.vivaldi.Vivaldi"), ("opera", "Opera", "com.operasoftware.Opera"),
+        ("chromium", "Chromium", "org.chromium.Chromium"), ("safari", "Safari", "com.apple.Safari"),
+    ]
+
+    static func displayName(_ id: String?) -> String? { browsers.first { $0.id == id }?.name }
 
     static let supportDir = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Budby")
@@ -73,13 +80,48 @@ enum YTDLP {
         let attrs = try? FileManager.default.attributesOfItem(atPath: cookiesFile.path)
         let age = (attrs?[.modificationDate] as? Date).map { Date().timeIntervalSince($0) } ?? .infinity
         if age > 12 * 3600 {
-            _ = try await run(["--cookies-from-browser", browser, "--cookies", cookiesFile.path,
-                               "--flat-playlist", "--playlist-items", "0", "-J",
-                               "https://www.youtube.com/playlist?list=LM"])
-            // лише власник може читати файл із cookies
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: cookiesFile.path)
+            // спершу браузер, у якому знайшли вхід минулого разу; не вийшло — шукаємо заново
+            if let b = browser, await export(from: b) {} else if await detectBrowser() == nil {
+                throw Failure.failed("Не знайшов входу в YouTube Music у жодному браузері. Увійди на music.youtube.com у своєму браузері й спробуй ще раз.")
+            }
         }
         return ["--cookies", cookiesFile.path]
+    }
+
+    /// Шукає браузер, де користувач залогінений у YouTube Music: спершу браузер за замовчуванням, далі решта встановлених.
+    @discardableResult
+    static func detectBrowser() async -> String? {
+        let installed = browsers.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundle) != nil }
+        let defaultBundle = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://music.youtube.com")!)
+            .flatMap { Bundle(url: $0)?.bundleIdentifier }
+        let ordered = installed.sorted { a, _ in a.bundle == defaultBundle }
+        for b in ordered where await export(from: b.id) {
+            browser = b.id
+            return b.id
+        }
+        return nil
+    }
+
+    /// Експортує cookies із браузера; true — якщо там справді є вхід у YouTube.
+    private static func export(from b: String) async -> Bool {
+        let tmp = supportDir.appendingPathComponent(".cookies-\(b).txt")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        guard (try? await run(["--cookies-from-browser", b, "--cookies", tmp.path,
+                                "--flat-playlist", "--playlist-items", "0", "-J",
+                                "https://www.youtube.com/playlist?list=LM"])) != nil,
+              let text = try? String(contentsOf: tmp, encoding: .utf8),
+              text.contains("youtube.com"), text.contains("SAPISID") else { return false }
+        try? FileManager.default.removeItem(at: cookiesFile)
+        guard (try? FileManager.default.moveItem(at: tmp, to: cookiesFile)) != nil else { return false }
+        // лише власник може читати файл із cookies
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: cookiesFile.path)
+        return true
+    }
+
+    /// Перепідключення: забути старий вхід і знайти його заново.
+    static func resetLogin() {
+        try? FileManager.default.removeItem(at: cookiesFile)
+        browser = nil
     }
 
     static func json(_ args: [String]) async throws -> [String: Any] {
