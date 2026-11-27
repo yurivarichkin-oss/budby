@@ -33,7 +33,7 @@ final class Listener {
         MainActor.assumeIsolated {   // Listener створюється на головному потоці
             player.onStartedPlaying = { [weak self] in
                 guard let self else { return }
-                self.face.playerTab = .app
+                self.face.show(.app)
                 if let np = self.face.nowPlaying, np.isPlaying, np.canControl { self.face.control(.toggle) }
             }
             player.onTrackChange = { [weak self] t in self?.appTrackChanged(t) }
@@ -183,7 +183,7 @@ final class Listener {
         face.nowPlaying = t
         // зовнішнє джерело заграло — Budby на паузу, показуємо вкладку «Браузер»
         if let t, t.isPlaying, newTrack || prev?.isPlaying != true {
-            face.playerTab = t.appPlayer == "Spotify" ? .spotify : .browser
+            face.show(t.appPlayer == "Spotify" ? .spotify : .browser)
             MainActor.assumeIsolated { player.pauseForExternal() }
         }
         // настрій беремо від того джерела, що грає

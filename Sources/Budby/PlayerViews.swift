@@ -5,14 +5,26 @@ struct PlayerTabs: View {
     @ObservedObject var face: FaceModel
 
     var body: some View {
-        PillPicker([FaceModel.PlayerTab.app, .spotify, .browser], selection: $face.playerTab, height: 28) { t in
-            switch t {
-            case .app: Label("YouTube", systemImage: "play.circle")
-            case .spotify: Label("Spotify", systemImage: "dot.radiowaves.right")
-            case .browser: Label(face.nowPlaying?.appPlayer == "Music" ? "Музика" : "Браузер", systemImage: "globe")
+        // одна вкладка — перемикач не потрібен
+        if face.availableTabs.count > 1 {
+            PillPicker(face.availableTabs, selection: $face.playerTab, height: 28) { t in
+                switch t {
+                case .app: Label("YouTube", systemImage: "play.circle")
+                case .spotify: Label("Spotify", systemImage: "dot.radiowaves.right")
+                case .browser: Label(browserTitle, systemImage: browserTitle == "Spotify" ? "dot.radiowaves.right" : "globe")
+                }
             }
+            .frame(width: face.availableTabs.count == 2 ? 220 : 296)
         }
-        .frame(width: 296)
+    }
+
+    /// Вкладка «Браузер» показує й Музику, і Spotify-пульт (якщо Spotify не під'єднаний окремо).
+    private var browserTitle: String {
+        switch face.nowPlaying?.appPlayer {
+        case "Music": "Музика"
+        case "Spotify" where !face.availableTabs.contains(.spotify): "Spotify"
+        default: "Браузер"
+        }
     }
 }
 
@@ -540,7 +552,7 @@ struct MiniPlayer: View {
         switch source(face, player) {
         case .app: return face.playerTab == .app && player.state == .ready
         case .external:
-            let spotify = face.nowPlaying?.appPlayer == "Spotify"
+            let spotify = face.nowPlaying?.appPlayer == "Spotify" && face.availableTabs.contains(.spotify)
             return face.playerTab == (spotify ? .spotify : .browser)
         case .none: return false
         }
@@ -555,7 +567,7 @@ struct MiniPlayer: View {
                 .onTapGesture {
                     switch source {
                     case .app, .none: open(.app)
-                    case .external: open(face.nowPlaying?.appPlayer == "Spotify" ? .spotify : .browser)
+                    case .external: open(face.nowPlaying?.appPlayer == "Spotify" && face.availableTabs.contains(.spotify) ? .spotify : .browser)
                     }
                 }
             Spacer(minLength: 4)

@@ -71,6 +71,12 @@ final class FaceModel: ObservableObject {
         didSet { UserDefaults.standard.set(Self.name(playerTab), forKey: "lastTab") }
     }
 
+    /// Вкладки, які зараз є (сервіс не під'єднаний — його вкладки нема).
+    @Published var availableTabs: [PlayerTab] = [.app, .spotify, .browser]
+
+    /// Показати вкладку, якщо вона є; інакше — «Браузер».
+    func show(_ t: PlayerTab) { playerTab = availableTabs.contains(t) ? t : .browser }
+
     /// Вкладка при запуску: з налаштувань «Відтворення» (або остання відкрита).
     private static func startTab() -> PlayerTab {
         let d = UserDefaults.standard

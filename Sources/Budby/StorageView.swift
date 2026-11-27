@@ -121,7 +121,10 @@ private struct AccountsTab: View {
                 } else {
                     Text("Budby керує застосунком Spotify: трек, кнопки, гучність. Плейлисти й пошук у Budby — з Premium.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button("Підключити повністю (Premium)") { spotify.startFullSetup(); face.playerTab = .spotify }
+                    Button("Підключити повністю (Premium)") {
+                        spotify.startFullSetup()
+                        DispatchQueue.main.async { face.playerTab = .spotify }   // вкладка з'явиться після зміни стану
+                    }
                         .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
                 }
             }

@@ -261,7 +261,8 @@ struct OnboardingView: View {
             }
             choice("Spotify", "пульт для застосунку Spotify: трек, керування, гучність · робот реагує на музику",
                    connected: spotify.isConnected, busy: spotify.state == .connecting) {
-                face.playerTab = .spotify
+                spotify.startFullSetup()
+                DispatchQueue.main.async { face.playerTab = .spotify }
                 done()
             }
             Button(player.state == .ready || spotify.isConnected ? "Готово" : "Пізніше") { done() }

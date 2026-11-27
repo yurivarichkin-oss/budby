@@ -70,6 +70,12 @@ struct PanelView: View {
         }
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
         .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t != .browser }
+        // вкладки лише під'єднаних сервісів; зникла поточна — переходимо на наявну
+        .onChange(of: tabsKey, initial: true) { _, _ in
+            let tabs = visibleTabs
+            if face.availableTabs != tabs { face.availableTabs = tabs }
+            if !tabs.contains(face.playerTab) { face.playerTab = tabs.first ?? .browser }
+        }
         .onChange(of: onboarded, initial: true) { _, o in if !o { state.appTab = true } }
         .onChange(of: showSettings) { _, s in
             state.appTab = s || face.playerTab != .browser
@@ -77,6 +83,16 @@ struct PanelView: View {
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: face.playerTab)
     }
+
+    private var visibleTabs: [FaceModel.PlayerTab] {
+        var t: [FaceModel.PlayerTab] = []
+        if player.state != .disconnected { t.append(.app) }
+        if spotify.state != .remote { t.append(.spotify) }
+        t.append(.browser)
+        return t
+    }
+
+    private var tabsKey: String { visibleTabs.map { "\($0)" }.joined() }
 
     /// Тицнули на робота: аналізує, що ти слухаєш, і вмикає добірку «✨ Від Budby».
     private func suggest() {
