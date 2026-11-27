@@ -31,6 +31,8 @@ enum Reaction: CaseIterable {
     case yay, letsGo
     // добірка: думає → «тримай!» або «не вийшло»
     case thinking, gotIt, oops
+    // курсор шалено метається через край панелі — «ти в нормі?»
+    case areYouOk
 
     static let newTrack: [Reaction] = [.whoa, .whoa, .curious, .hmm, .yes]
     static let paused: [Reaction] = [.huh, .freeze, .aww]
@@ -50,6 +52,7 @@ enum Reaction: CaseIterable {
         case .thinking: "хмм…"
         case .gotIt: "тримай!"
         case .oops: "не вийшло…"
+        case .areYouOk: "ти в нормі?"
         }
     }
 
@@ -157,6 +160,19 @@ enum Reaction: CaseIterable {
                 (0.4, Pose(dy: 0.05, droop: 0.6, mute: 1, bubble: 1)),
                 (1.6, Pose(dy: 0.05, droop: 0.6, mute: 1, bubble: 1)),
                 (2.0, Pose()),
+            ]
+        case .areYouOk:   // дивиться прямо на тебе з турботою, двічі кліпає — чекає відповіді
+            return [
+                (0, Pose(mute: 1)),
+                (0.2, Pose(dy: -0.02, scale: 1.18, droop: 0.35, mute: 1, bubble: 1)),
+                (0.5, Pose(tilt: 8, scale: 1.16, droop: 0.35, mute: 1, bubble: 1)),
+                (1.6, Pose(tilt: 9, scale: 1.16, droop: 0.35, mute: 1, bubble: 1)),
+                (1.68, Pose(tilt: 9, scale: 1.16, lid: 0.95, droop: 0.35, mute: 1, bubble: 1)),
+                (1.78, Pose(tilt: 9, scale: 1.16, droop: 0.35, mute: 1, bubble: 1)),
+                (1.86, Pose(tilt: 9, scale: 1.16, lid: 0.95, droop: 0.35, mute: 1, bubble: 1)),
+                (1.96, Pose(tilt: 9, scale: 1.16, droop: 0.35, mute: 1, bubble: 1)),
+                (2.6, Pose(tilt: 6, scale: 1.08, droop: 0.2, mute: 0.8, bubble: 0.3)),
+                (3.0, Pose()),
             ]
         case .letsGo:   // «давай!» — два швидкі рішучі кивки
             return [

@@ -121,6 +121,10 @@ final class FaceModel: ObservableObject {
     private var stillSince: Double?
     private var distractedUntil = 0.0
     private var nextDistraction = Date().timeIntervalSinceReferenceDate + .random(in: 6...12)
+    /// Перетини краю панелі (час) — щоб помітити, коли курсор шалено метається туди-сюди.
+    private var crossings: [Double] = []
+    private var wasInside = false
+    private var lastWorried = 0.0
 
     /// Робот вільний: нічого не грає, нема сценок, запуску чи вимкнення.
     var isIdleForCursor: Bool {
@@ -130,6 +134,17 @@ final class FaceModel: ObservableObject {
     /// rel — курсор відносно центру обличчя (точки, y — вгору); nil — курсор поза панеллю.
     func cursorMoved(_ rel: CGPoint?) {
         let now = Date().timeIntervalSinceReferenceDate
+        // курсор кілька разів швидко вилетів за край і повернувся — «ти в нормі?»
+        if (rel != nil) != wasInside {
+            wasInside = rel != nil
+            crossings.append(now)
+            crossings.removeAll { now - $0 > 1.5 }
+            if crossings.count >= 3, isIdleForCursor, now - lastWorried > 15 {
+                lastWorried = now
+                crossings.removeAll()
+                react(.areYouOk)
+            }
+        }
         var targetAttention = 0.0, targetSuspicion = 0.0
         if let rel, isIdleForCursor {
             let speed: Double = lastCursor.map { hypot(rel.x - $0.p.x, rel.y - $0.p.y) / max(now - $0.t, 0.001) } ?? 0
