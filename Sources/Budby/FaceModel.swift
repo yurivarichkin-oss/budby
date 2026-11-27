@@ -67,7 +67,21 @@ final class FaceModel: ObservableObject {
     @Published var nowPlaying: NowPlayingTrack?
     /// Яка вкладка плеєра показана в панелі.
     enum PlayerTab { case app, spotify, browser }   // app — власний плеєр YouTube Music
-    @Published var playerTab: PlayerTab = .browser
+    @Published var playerTab: PlayerTab = FaceModel.startTab() {
+        didSet { UserDefaults.standard.set(Self.name(playerTab), forKey: "lastTab") }
+    }
+
+    /// Вкладка при запуску: з налаштувань «Відтворення» (або остання відкрита).
+    private static func startTab() -> PlayerTab {
+        let d = UserDefaults.standard
+        let pick = d.string(forKey: "startTab") ?? "last"
+        let name = pick == "last" ? (d.string(forKey: "lastTab") ?? "app") : pick
+        return name == "spotify" ? .spotify : name == "browser" ? .browser : .app
+    }
+
+    private static func name(_ t: PlayerTab) -> String {
+        switch t { case .app: "app"; case .spotify: "spotify"; case .browser: "browser" }
+    }
     /// Надіслати команду плеєру, що зараз грає (браузер, Spotify, Музика).
     var sendCommand: ((BrowserCommand) -> Void)?
 

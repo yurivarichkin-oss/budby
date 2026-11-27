@@ -111,6 +111,19 @@ actor TrackStore {
 
     /// Окремі треки, збережені офлайн.
     nonisolated var offlineSingles: [LibraryTrack] { loadTracks("_singles") ?? [] }
+    /// Треки, які тримає офлайн «розумне завантаження».
+    nonisolated var smartTracks: [LibraryTrack] { loadTracks("_smart") ?? [] }
+
+    /// Новий набір розумного завантаження: зайве з нього стає кешем (і витісняється за лімітом).
+    func setSmart(_ list: [LibraryTrack]) {
+        saveTracks(list, playlist: "_smart")
+        evictIfNeeded()
+    }
+
+    /// Розмір файлів (байти) — для бюджету розумного завантаження.
+    nonisolated func size(of id: String) -> Int64? {
+        (try? FileManager.default.attributesOfItem(atPath: file(for: id).path)[.size] as? Int64) ?? nil
+    }
 
     func setSingle(_ t: LibraryTrack, _ on: Bool) {
         var list = offlineSingles.filter { $0.id != t.id }
@@ -133,7 +146,7 @@ actor TrackStore {
 
     /// Треки всіх офлайн-плейлистів і окремі офлайн-треки — їх не видаляємо.
     func pinnedTracks() -> Set<String> {
-        var ids = Set(offlineSingles.map(\.id))
+        var ids = Set(offlineSingles.map(\.id)).union(smartTracks.map(\.id))
         for p in offlinePlaylists {
             ids.formUnion(loadTracks(p)?.map(\.id) ?? [])
         }
@@ -154,8 +167,16 @@ actor TrackStore {
         }
     }
 
+    /// Те, що ти зберіг сам (плейлисти й окремі треки) — без розумного завантаження.
+    func manualTracks() -> Set<String> {
+        var ids = Set(offlineSingles.map(\.id))
+        for p in offlinePlaylists { ids.formUnion(loadTracks(p)?.map(\.id) ?? []) }
+        return ids
+    }
+
     struct Stats {
         var offlineBytes: Int64 = 0, cacheBytes: Int64 = 0, freeBytes: Int64 = 0
+        var smartBytes: Int64 = 0, smartCount = 0, manualBytes: Int64 = 0
         var playlists: [String: (done: Int, total: Int, bytes: Int64)] = [:]
     }
 
@@ -167,7 +188,11 @@ actor TrackStore {
         }
         var st = Stats()
         let pinned = pinnedTracks()
-        for (id, b) in sizes { if pinned.contains(id) { st.offlineBytes += b } else { st.cacheBytes += b } }
+        let manual = manualTracks()
+        for (id, b) in sizes {
+            if pinned.contains(id) { st.offlineBytes += b } else { st.cacheBytes += b }
+            if manual.contains(id) { st.manualBytes += b } else if pinned.contains(id) { st.smartBytes += b; st.smartCount += 1 }
+        }
         for p in offlinePlaylists {
             let ids = loadTracks(p)?.map(\.id) ?? []
             st.playlists[p] = (ids.filter { sizes[$0] != nil }.count, ids.count, ids.reduce(0) { $0 + (sizes[$1] ?? 0) })

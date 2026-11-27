@@ -47,6 +47,16 @@ final class AppPlayer: ObservableObject {
         didSet { TrackStore.cacheLimitGB = cacheLimitGB; Task { await store.evictIfNeeded(); refreshStorage() } }
     }
     @Published var highQuality = TrackStore.highQuality { didSet { TrackStore.highQuality = highQuality } }
+    /// Розумне завантаження: Budby сам тримає офлайн те, що ти найімовірніше захочеш послухати.
+    @Published var smartDownload = UserDefaults.standard.bool(forKey: "smartDownload") {
+        didSet { UserDefaults.standard.set(smartDownload, forKey: "smartDownload"); runSmartDownload() }
+    }
+    /// Ліміт офлайн-сховища, коли увімкнене розумне завантаження (ГБ).
+    @Published var smartLimitGB = UserDefaults.standard.object(forKey: "smartLimitGB") as? Int ?? 5 {
+        didSet { UserDefaults.standard.set(smartLimitGB, forKey: "smartLimitGB"); runSmartDownload() }
+    }
+    @Published private(set) var smartBusy = false
+    private var smartTimer: Timer?
     /// Грати лише завантажене (літак, мобільний інтернет).
     @Published var offlineOnly = UserDefaults.standard.bool(forKey: "offlineOnly") {
         didSet { UserDefaults.standard.set(offlineOnly, forKey: "offlineOnly") }
@@ -124,6 +134,10 @@ final class AppPlayer: ObservableObject {
             self?.buffering = s == .waitingToPlayAtSpecifiedRate
         }
         if UserDefaults.standard.bool(forKey: "connected") { connect() }
+        // розумне завантаження оновлюється раз на 2 години
+        smartTimer = Timer.scheduledTimer(withTimeInterval: 7200, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.runSmartDownload() }
+        }
         // плейлист тихо оновлюється: лайк на YouTube з'являється без перевибору плейлиста
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
@@ -152,6 +166,7 @@ final class AppPlayer: ObservableObject {
                 let last = UserDefaults.standard.string(forKey: "playlist")
                 select(list.first { $0.id == last } ?? list[0])
                 indexLibrary(list)
+                runSmartDownload()
             } catch {
                 // нема інтернету — бібліотека з диска
                 if let cached = store.loadPlaylists(), !cached.isEmpty {
@@ -185,6 +200,7 @@ final class AppPlayer: ObservableObject {
                 await store.saveTracks(lm, playlist: "LM")
                 if selectedPlaylist?.id == "LM" { withAnimation { tracks = lm } }
                 rebuildLibrary()
+                if on && smartDownload { runSmartDownload() }   // свіжий лайк — одразу в офлайн
             } catch {
                 if on { liked.remove(t.id) } else { liked.insert(t.id) }   // не вдалось — повертаємо як було
             }
@@ -520,6 +536,63 @@ final class AppPlayer: ObservableObject {
     }
 
     // MARK: - Офлайн
+
+    // MARK: - Розумне завантаження
+
+    /// Підбирає, що тримати офлайн (у межах ліміту), і докачує це у фоні.
+    /// Пріоритет: свіжі лайки → улюблене з історії (дослухане, не пропущене) → добірка «✨ Від Budby».
+    func runSmartDownload() {
+        guard state == .ready, !smartBusy else { return }
+        guard smartDownload else {
+            Task { await store.setSmart([]); refreshStorage() }
+            return
+        }
+        smartBusy = true
+        Task {
+            defer { smartBusy = false }
+            let manual = await store.manualTracks()
+            let manualBytes = manual.reduce(Int64(0)) { $0 + (store.size(of: $1) ?? 0) }
+            var budget = Int64(smartLimitGB) * 1_000_000_000 - manualBytes
+            let kbps: Double = highQuality ? 256 : 128
+
+            let liked = store.loadTracks("LM") ?? []
+            let favs = PlayHistory.shared.entries.values
+                .filter { $0.skips * 2 <= $0.completes + 1 }
+                .sorted { ($0.completes * 2 + $0.plays) > ($1.completes * 2 + $1.plays) }
+                .map { LibraryTrack(id: $0.id, title: $0.title, artist: $0.artist, duration: 0, thumbnail: nil) }
+            let mix = store.loadTracks(Self.mixPlaylist.id) ?? []
+            // чергуємо джерела, щоб офлайн був різноманітним, а не лише лайки
+            var order: [LibraryTrack] = [], seen = manual
+            let sources = [Array(liked.prefix(300)), Array(favs.prefix(150)), mix]
+            for i in 0..<300 {
+                for src in sources where i < src.count && seen.insert(src[i].id).inserted { order.append(src[i]) }
+            }
+            var chosen: [LibraryTrack] = []
+            for t in order {
+                let est = store.size(of: t.id) ?? Int64((t.duration > 0 ? t.duration : 220) * kbps * 125)
+                guard budget - est > 0 else { break }
+                budget -= est
+                chosen.append(t)
+            }
+            await store.setSmart(chosen)
+            refreshStorage()
+            for t in chosen where !store.isDownloaded(t.id) {
+                guard smartDownload else { break }
+                if let f = await store.fetch(t.id) { _ = await ClimaxAnalyzer.analyze(f) }
+            }
+            refreshDownloaded()
+            refreshStorage()
+        }
+    }
+
+    /// Від'єднати YouTube Music: прибрати вхід і бібліотеку з пам'яті (файли офлайну лишаються).
+    func disconnect() {
+        player.pause()
+        try? FileManager.default.removeItem(at: YTDLP.supportDir.appendingPathComponent("cookies.txt"))
+        UserDefaults.standard.set(false, forKey: "connected")
+        playlists = []; tracks = []; library = []; queue = []; index = nil
+        state = .disconnected
+    }
 
     func refreshStorage() {
         Task { storage = await store.stats() }

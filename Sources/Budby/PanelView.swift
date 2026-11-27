@@ -30,13 +30,13 @@ struct PanelView: View {
     @ObservedObject var spotify: SpotifyLibrary
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("mixUsed") private var mixUsed = false
-    @State private var showStorage = false
+    @State private var showSettings = false
     var onQuit: () -> Void
     @State private var showExtras = false
 
     private var expandedCard: CGSize {
         CGSize(width: Layout.card.width,
-               height: PanelState.cardHeight(extras: showExtras, appTab: face.playerTab != .browser || !onboarded || showStorage))
+               height: PanelState.cardHeight(extras: showSettings, appTab: face.playerTab != .browser || !onboarded || showSettings))
     }
 
     var body: some View {
@@ -71,7 +71,10 @@ struct PanelView: View {
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
         .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t != .browser }
         .onChange(of: onboarded, initial: true) { _, o in if !o { state.appTab = true } }
-        .onChange(of: showStorage) { _, s in state.appTab = s || face.playerTab != .browser }
+        .onChange(of: showSettings) { _, s in
+            state.appTab = s || face.playerTab != .browser
+            state.extrasOpen = s
+        }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: face.playerTab)
     }
 
@@ -97,82 +100,28 @@ struct PanelView: View {
             if !onboarded {
                 OnboardingView(player: player, spotify: spotify, face: face) { onboarded = true }
                     .padding(.horizontal, 22)
-            } else if showStorage {
-                StorageView(player: player) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStorage = false } }
-                    .padding(.horizontal, 22)
-                    .transition(.opacity)
+            } else if showSettings {
+                SettingsView(player: player, spotify: spotify, face: face) {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings = false }
+                }
+                .padding(.horizontal, 22)
+                .transition(.opacity)
             } else {
-            if !mixUsed && player.state == .ready {
-                Text("👆 Тицни на мене — підберу музику під твій смак")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
-                    .padding(.top, -8)
-            }
-            PlayerTabs(face: face)
-
-            Group {
-                switch face.playerTab {
-                case .browser: ExternalPlayerView(face: face)
-                case .spotify: SpotifyView(lib: spotify, face: face)
-                case .app: AppPlayerView(player: player)
+                if !mixUsed && player.state == .ready {
+                    Text("👆 Тицни на мене — підберу музику під твій смак")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                        .padding(.top, -8)
                 }
-            }
-            .padding(.horizontal, 22)
-            .transition(.opacity)
-            }
-
-            Button {
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showExtras.toggle() }
-                state.extrasOpen = showExtras
-            } label: {
-                Label("Настрій і демо", systemImage: showExtras ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-
-            if showExtras {
-            VStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(face.auto ? "Настрій · слухаю музику" : "Настрій · вручну")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if !face.auto {
-                        Button("🎧 Слухати знову") { face.auto = true }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
+                PlayerTabs(face: face)
+                Group {
+                    switch face.playerTab {
+                    case .browser: ExternalPlayerView(face: face)
+                    case .spotify: SpotifyView(lib: spotify, face: face)
+                    case .app: AppPlayerView(player: player)
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                    ForEach(Mood.allCases) { m in moodChip(m) }
-                }
-                if face.mood == .vibing {
-                    HStack {
-                        Text("Темп").font(.system(size: 11)).foregroundStyle(.secondary)
-                        Slider(value: $face.bpm, in: 60...180)
-                        Text("\(Int(face.bpm)) BPM").font(.system(size: 11).monospacedDigit())
-                            .foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
-                    }
-                }
-            }
-            .padding(.horizontal, 22)
-
-            HStack(spacing: 6) {
-                Text("Демо:").font(.system(size: 11)).foregroundStyle(.secondary)
-                reactionChip("Новий трек", Reaction.newTrack + [.yes])
-                reactionChip("Пауза", Reaction.paused)
-                reactionChip("Знову грає", Reaction.resumed)
-                Button { face.boot() } label: {
-                    Text("Запуск").font(.system(size: 11)).padding(.horizontal, 8).padding(.vertical, 4)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .capsule)
-            }
-            .padding(.horizontal, 22)
-            }
-            .transition(.opacity.combined(with: .move(edge: .top)))
+                .padding(.horizontal, 22)
+                .transition(.opacity)
             }
 
             listenStatus.padding(.horizontal, 22)
@@ -183,17 +132,17 @@ struct PanelView: View {
                 Text("Budby 0.1").font(.system(size: 11)).foregroundStyle(.tertiary)
                 Spacer()
                 Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStorage.toggle() }
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings.toggle() }
                 } label: {
-                    Image(systemName: "internaldrive").font(.system(size: 11))
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 13))
+                        .rotationEffect(.degrees(showSettings ? 90 : 0))
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(showStorage ? .primary : .secondary)
-                .help("Сховище: кеш і офлайн")
-                .padding(.trailing, 8)
-                Button("Вийти", action: onQuit)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+                .foregroundStyle(showSettings ? .primary : .secondary)
+                .help("Налаштування")
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 14)
@@ -203,12 +152,8 @@ struct PanelView: View {
 
     @ViewBuilder private var listenStatus: some View {
         switch face.listenState {
-        case .listening:
-            Text(face.debug)
-                .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        case .listening, .off:
+            EmptyView()
         case .failed(let msg):
             VStack(alignment: .leading, spacing: 4) {
                 Text("⚠ \(msg)").font(.system(size: 11)).foregroundStyle(.orange)
@@ -217,8 +162,6 @@ struct PanelView: View {
                     .foregroundStyle(Color.accentColor)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        case .off:
-            EmptyView()
         }
     }
 

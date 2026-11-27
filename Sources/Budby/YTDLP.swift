@@ -13,7 +13,15 @@ enum YTDLP {
         }
     }
 
-    static var browser = "chrome"
+    /// Браузер, з якого беремо вхід у YouTube Music.
+    static var browser: String {
+        get { UserDefaults.standard.string(forKey: "cookieBrowser") ?? "chrome" }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "cookieBrowser")
+            // новий браузер — новий вхід
+            try? FileManager.default.removeItem(at: supportDir.appendingPathComponent("cookies.txt"))
+        }
+    }
 
     static let supportDir = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Budby")
