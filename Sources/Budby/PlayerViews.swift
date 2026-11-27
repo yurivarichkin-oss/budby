@@ -500,3 +500,97 @@ struct AppPlayerView: View {
         }
     }
 }
+
+/// Міні-плеєр унизу панелі: завжди на місці, керує тим, що грає зараз (Budby, браузер чи Spotify).
+struct MiniPlayer: View {
+    @ObservedObject var face: FaceModel
+    @ObservedObject var player: AppPlayer
+    /// Натиснули на трек — показати його вкладку.
+    var open: (FaceModel.PlayerTab) -> Void
+
+    private enum Source { case app, external, none }
+
+    /// Що показувати: те, що грає; якщо ніщо не грає — останнє з Budby, далі зовнішнє.
+    private var source: Source {
+        if player.isPlaying { return .app }
+        if face.nowPlaying?.isPlaying == true { return .external }
+        if player.current != nil { return .app }
+        if face.nowPlaying != nil { return .external }
+        return .none
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            info
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    switch source {
+                    case .app: open(.app)
+                    case .external: open(face.nowPlaying?.appPlayer == "Spotify" ? .spotify : .browser)
+                    case .none: open(.app)
+                    }
+                }
+            Spacer(minLength: 4)
+            HStack(spacing: 2) {
+                control("backward.fill", 12) { act(.previous) }
+                control(playing ? "pause.fill" : "play.fill", 15) { act(.toggle) }
+                control("forward.fill", 12) { act(.next) }
+            }
+            .disabled(source == .none && player.state != .ready)
+            .opacity(source == .none && player.state != .ready ? 0.4 : 1)
+        }
+    }
+
+    private var playing: Bool {
+        switch source {
+        case .app: player.isPlaying
+        case .external: face.nowPlaying?.isPlaying == true
+        case .none: false
+        }
+    }
+
+    @ViewBuilder private var info: some View {
+        let (title, artist, art): (String, String?, URL?) = switch source {
+        case .app: (player.current?.title ?? "", player.current?.artist, player.current?.thumbnail)
+        case .external: (face.nowPlaying?.title ?? "", face.nowPlaying?.artist, face.nowPlaying?.artwork)
+        case .none: ("Нічого не грає", player.state == .ready ? "▶ — увімкнути твою музику" : nil, nil)
+        }
+        HStack(spacing: 8) {
+            AsyncImage(url: art) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
+                ZStack {
+                    Color.white.opacity(0.08)
+                    Image(systemName: "music.note").font(.system(size: 11)).foregroundStyle(.tertiary)
+                }
+            }
+            .frame(width: 34, height: 34)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                if let artist { Text(artist).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
+            }
+        }
+    }
+
+    private func act(_ c: BrowserCommand) {
+        switch source {
+        case .external: face.control(c)
+        case .app, .none:
+            switch c {
+            case .previous: player.previous()
+            case .next: player.next()
+            default: player.toggle()
+            }
+        }
+    }
+
+    private func control(_ symbol: String, _ size: CGFloat, action: @escaping () -> Void) -> some View {
+        ZStack {
+            Circle().fill(Color.white.opacity(0.001))
+            Image(systemName: symbol).font(.system(size: size, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .frame(width: 30, height: 30)
+        .contentShape(Circle())
+        .onTapGesture(perform: action)
+    }
+}

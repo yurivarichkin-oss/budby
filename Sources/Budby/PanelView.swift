@@ -17,8 +17,8 @@ final class PanelState: ObservableObject {
 }
 
 enum Layout {
-    static let panelSize = CGSize(width: 360, height: 880)
-    static let card = CGSize(width: 312, height: 520)
+    static let panelSize = CGSize(width: 360, height: 910)
+    static let card = CGSize(width: 312, height: 550)
     static let trayFace = CGSize(width: 30, height: 18)
     static let bigFace = CGSize(width: 220, height: 124)
 }
@@ -105,6 +105,7 @@ struct PanelView: View {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings = false }
                 }
                 .padding(.horizontal, 22)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .transition(.opacity)
             } else {
                 if !mixUsed && player.state == .ready {
@@ -126,11 +127,15 @@ struct PanelView: View {
 
             listenStatus.padding(.horizontal, 22)
 
-            Spacer(minLength: 0)
+            if !showSettings { Spacer(minLength: 0) }   // у налаштуваннях місце займає їхній скрол
 
-            HStack {
-                Text("Budby 0.1").font(.system(size: 11)).foregroundStyle(.tertiary)
-                Spacer()
+            HStack(spacing: 10) {
+                MiniPlayer(face: face, player: player) { tab in
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                        showSettings = false
+                        face.playerTab = tab
+                    }
+                }
                 // кнопка налаштувань: велика скляна кругла, натискається вся
                 ZStack {
                     Circle().fill(Color.white.opacity(0.001))
@@ -147,8 +152,10 @@ struct PanelView: View {
                 }
                 .help("Налаштування")
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 14)
+            .padding(10)
+            .glassEffect(.regular, in: .rect(cornerRadius: 18))
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
         }
         .frame(width: Layout.card.width)
     }

@@ -34,8 +34,9 @@ struct SettingsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 8)
             }
-            .frame(height: 380)
+            .frame(maxHeight: .infinity)   // рівно стільки, скільки є над міні-плеєром
         }
     }
 }
