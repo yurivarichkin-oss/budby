@@ -37,12 +37,7 @@ final class Listener {
                 if let np = self.face.nowPlaying, np.isPlaying, np.canControl { self.face.control(.toggle) }
             }
             player.onTrackChange = { [weak self] t in self?.appTrackChanged(t) }
-            player.onBoost = { [weak self] b in
-                guard let self else { return }
-                // кульмінація почалась — обираємо сцену під характер треку
-                if b > 0.02 && self.face.climax <= 0.02 { self.face.climaxStyle = self.climaxStyle() }
-                self.face.climax = b
-            }
+            player.onBoost = { [weak self] b in self?.face.climax = b }
         }
     }
 
@@ -76,7 +71,6 @@ final class Listener {
         let now = Date()
         let silent = s.loudnessDb < -55
         let rhythmic = s.beatStrength > 0.15 && s.bpm > 0
-        if !silent { lastMinorness = s.minorness }
 
         face.level = silent ? 0 : s.level
         // лише справді сильні удари і не частіше ніж раз на ~0,3 с
@@ -183,16 +177,6 @@ final class Listener {
     }
 
     private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
-
-    private var lastMinorness = 0.0
-
-    /// Сцена кульмінації: сумне/лірика → смакує; енергійне, рок/реп → вогонь; решта (поп, електроніка) → неон.
-    private func climaxStyle() -> ClimaxStyle {
-        let sad = face.mood == .sad || (energy < 0.45 && lastMinorness > 0.03) || bias.kind == .calm
-        if sad { return .savor }
-        if bias.kind == .rock || bias.kind == .rap || energy > 0.72 { return .fire }
-        return .neon
-    }
 
     /// Новий трек: швидше «забуваємо» попередній і враховуємо жанр.
     private func trackChanged(_ t: NowPlayingTrack?) {
