@@ -27,11 +27,13 @@ struct PanelView: View {
     @ObservedObject var face: FaceModel
     @ObservedObject var state: PanelState
     @ObservedObject var player: AppPlayer
+    @ObservedObject var spotify: SpotifyLibrary
+    @AppStorage("onboarded") private var onboarded = false
     var onQuit: () -> Void
     @State private var showExtras = false
 
     private var expandedCard: CGSize {
-        CGSize(width: Layout.card.width, height: PanelState.cardHeight(extras: showExtras, appTab: face.playerTab == .app))
+        CGSize(width: Layout.card.width, height: PanelState.cardHeight(extras: showExtras, appTab: face.playerTab != .browser || !onboarded))
     }
 
     var body: some View {
@@ -61,23 +63,29 @@ struct PanelView: View {
             .position(center)
         }
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
-        .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t == .app }
+        .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t != .browser }
+        .onChange(of: onboarded, initial: true) { _, o in if !o { state.appTab = true } }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: face.playerTab)
     }
 
     private var details: some View {
         VStack(spacing: 16) {
+            if !onboarded {
+                OnboardingView(player: player, spotify: spotify, face: face) { onboarded = true }
+                    .padding(.horizontal, 22)
+            } else {
             PlayerTabs(face: face)
 
             Group {
-                if face.playerTab == .browser {
-                    ExternalPlayerView(face: face)
-                } else {
-                    AppPlayerView(player: player)
+                switch face.playerTab {
+                case .browser: ExternalPlayerView(face: face)
+                case .spotify: SpotifyView(lib: spotify, face: face)
+                case .app: AppPlayerView(player: player)
                 }
             }
             .padding(.horizontal, 22)
             .transition(.opacity)
+            }
 
             Button {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showExtras.toggle() }

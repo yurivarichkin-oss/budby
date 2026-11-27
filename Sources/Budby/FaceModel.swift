@@ -66,7 +66,7 @@ final class FaceModel: ObservableObject {
     /// Що грає зараз (з браузера, Spotify чи Музики).
     @Published var nowPlaying: NowPlayingTrack?
     /// Яка вкладка плеєра показана в панелі.
-    enum PlayerTab { case app, browser }
+    enum PlayerTab { case app, spotify, browser }   // app — власний плеєр YouTube Music
     @Published var playerTab: PlayerTab = .browser
     /// Надіслати команду плеєру, що зараз грає (браузер, Spotify, Музика).
     var sendCommand: ((BrowserCommand) -> Void)?

@@ -36,24 +36,42 @@ final class FacePanel: NSPanel {
     }
 
     override var canBecomeKey: Bool { true }
+
+    /// У застосунку з трею нема меню «Редагування» — тож ⌘C/⌘V/⌘X/⌘A/⌘Z обробляємо самі.
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        guard e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+              let key = e.charactersIgnoringModifiers?.lowercased() else { return super.performKeyEquivalent(with: e) }
+        let action: Selector? = switch key {
+        case "v": #selector(NSText.paste(_:))
+        case "c": #selector(NSText.copy(_:))
+        case "x": #selector(NSText.cut(_:))
+        case "a": #selector(NSText.selectAll(_:))
+        case "z": Selector(("undo:"))
+        default: nil
+        }
+        if let action, NSApp.sendAction(action, to: nil, from: self) { return true }
+        return super.performKeyEquivalent(with: e)
+    }
 }
 
 final class TrayController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: 38)
     private let face: FaceModel
     private let player: AppPlayer
+    private let spotify: SpotifyLibrary
     private let state = PanelState()
     private lazy var panel: FacePanel = {
         let p = FacePanel()
-        p.contentView = NSHostingView(rootView: PanelView(face: face, state: state, player: player, onQuit: { NSApp.terminate(nil) }))
+        p.contentView = NSHostingView(rootView: PanelView(face: face, state: state, player: player, spotify: spotify, onQuit: { NSApp.terminate(nil) }))
         return p
     }()
     private var monitors: [Any] = []
     private var isOpen = false
 
-    init(face: FaceModel, player: AppPlayer) {
+    init(face: FaceModel, player: AppPlayer, spotify: SpotifyLibrary) {
         self.face = face
         self.player = player
+        self.spotify = spotify
         super.init()
         guard let button = item.button else { return }
         let host = PassthroughHostingView(rootView: TrayFace(face: face))
@@ -94,6 +112,9 @@ final class TrayController: NSObject {
     }
 
     @objc private func toggle() { isOpen ? close() : open() }
+
+    /// Відкрити панель (наприклад, на першому запуску).
+    func show() { if !isOpen { open() } }
 
     // MARK: - Відкриття: голова «відлипає» з трею й розростається
 

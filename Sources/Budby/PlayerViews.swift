@@ -7,11 +7,12 @@ struct PlayerTabs: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            tab("Budby", "music.note", .app)
-            tab(face.nowPlaying?.appPlayer.map { $0 == "Music" ? "Музика" : $0 } ?? "Браузер", "globe", .browser)
+            tab("YouTube", "play.circle", .app)
+            tab("Spotify", "dot.radiowaves.right", .spotify)
+            tab(face.nowPlaying?.appPlayer == "Music" ? "Музика" : "Браузер", "globe", .browser)
         }
         .padding(3)
-        .frame(width: 250)
+        .frame(width: 296)
         .glassEffect(.regular, in: .capsule)
     }
 
@@ -21,8 +22,9 @@ struct PlayerTabs: View {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { face.playerTab = t }
         } label: {
             Label(title, systemImage: icon)
-                .font(.system(size: 12, weight: on ? .semibold : .regular))
-                .padding(.horizontal, 14).padding(.vertical, 6)
+                .font(.system(size: 11, weight: on ? .semibold : .regular))
+                .lineLimit(1)
+                .padding(.horizontal, 6).padding(.vertical, 6)
                 .foregroundStyle(on ? .primary : .secondary)
                 .frame(maxWidth: .infinity)
                 .background {

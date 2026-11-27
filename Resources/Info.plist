@@ -13,6 +13,14 @@
 	<key>LSMinimumSystemVersion</key><string>26.0</string>
 	<!-- живе лише в треї, без іконки в Dock -->
 	<key>LSUIElement</key><true/>
+	<!-- повернення після входу в Spotify -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>app.budby.player</string>
+			<key>CFBundleURLSchemes</key><array><string>budby</string></array>
+		</dict>
+	</array>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Budby дивиться, який трек грає у браузері, Spotify чи Музиці, щоб краще розуміти його настрій.</string>
 	<key>NSAudioCaptureUsageDescription</key>

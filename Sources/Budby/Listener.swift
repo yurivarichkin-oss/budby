@@ -183,7 +183,7 @@ final class Listener {
         face.nowPlaying = t
         // зовнішнє джерело заграло — Budby на паузу, показуємо вкладку «Браузер»
         if let t, t.isPlaying, newTrack || prev?.isPlaying != true {
-            face.playerTab = .browser
+            face.playerTab = t.appPlayer == "Spotify" ? .spotify : .browser
             MainActor.assumeIsolated { player.pauseForExternal() }
         }
         // настрій беремо від того джерела, що грає

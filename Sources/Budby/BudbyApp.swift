@@ -3,6 +3,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let face = FaceModel()
     var player: AppPlayer!
+    var spotify: SpotifyLibrary!
     var tray: TrayController?
     var listener: Listener?
 
@@ -10,7 +11,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.migrateFromBuddy()
         face.boot()   // пробудження робота
         player = AppPlayer()
-        tray = TrayController(face: face, player: player)
+        spotify = SpotifyLibrary()
+        tray = TrayController(face: face, player: player, spotify: spotify)
+        // перший запуск — після пробудження робот сам показує, звідки слухати музику
+        if !UserDefaults.standard.bool(forKey: "onboarded") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + PowerPose.bootDuration + 0.3) { [weak self] in self?.tray?.show() }
+        }
         listener = Listener(face: face, player: player)
         listener?.start()
     }
@@ -30,6 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             defaults.set(true, forKey: "migrated")
         }
+    }
+
+    /// Повернення з браузера після входу в Spotify (budby://spotify-callback?code=…).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { MainActor.assumeIsolated { SpotifyAuth.shared.handle(url) } }
     }
 
     private var shuttingDown = false
