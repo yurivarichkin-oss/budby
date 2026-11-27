@@ -83,11 +83,6 @@ struct LocalLibraryView: View {
                 icon("forward.fill", 16) { player.next() }
                 icon(player.repeatMode == .one ? "repeat.1" : "repeat", 12, on: player.repeatMode != .off) { player.cycleRepeat() }
             }
-            HStack(spacing: 8) {
-                Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                Slider(value: $player.volume, in: 0...1).controlSize(.mini)
-                Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-            }
         }
     }
 

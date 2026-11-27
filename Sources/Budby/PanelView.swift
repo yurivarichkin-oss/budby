@@ -191,6 +191,12 @@ struct PanelView: View {
             let showMini = showSettings || !onboarded || !MiniPlayer.mainPlayerVisible(face, player)
             let tabsShown = onboarded && !showSettings
             // є міні-плеєр — вкладки стоять над ним; нема — з'їжджають на його місце, поруч із ⚙️
+            // гучність — прямо над вкладками
+            if tabsShown {
+                VolumeBar(face: face, player: player)
+                    .padding(.bottom, -4)
+                    .transition(.opacity)
+            }
             if tabsShown && showMini {
                 PlayerTabs(face: face)
                     .matchedGeometryEffect(id: "tabs", in: tabsNS)

@@ -35,11 +35,8 @@ struct PlayerTabs: View {
 struct ExternalPlayerView: View {
     @ObservedObject var face: FaceModel
     @EnvironmentObject var player: AppPlayer
-    @State private var volume: Double = 50
-    @State private var draggingVolume = false
     @State private var seekValue: Double = 0
     @State private var seeking = false
-    @State private var lastVolumeSent = Date.distantPast
 
     var body: some View {
         if let np = face.nowPlaying {
@@ -47,11 +44,6 @@ struct ExternalPlayerView: View {
                 header(np)
                 progress(np)
                 controls(np)
-                if np.canControl { volumeRow(np) }
-            }
-            .onAppear { if let v = np.volume { volume = Double(v) } }
-            .onChange(of: np.volume) { _, v in
-                if let v, !draggingVolume { volume = Double(v) }
             }
         } else {
             VStack(spacing: 6) {
@@ -146,24 +138,6 @@ struct ExternalPlayerView: View {
         }
         .disabled(!np.canControl)
         .opacity(np.canControl ? 1 : 0.4)
-    }
-
-    private func volumeRow(_ np: NowPlayingTrack) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-            Slider(value: $volume, in: 0...100) { editing in
-                draggingVolume = editing
-                if !editing { face.control(.volume(Int(volume))) }
-            }
-            .controlSize(.mini)
-            .onChange(of: volume) { _, v in
-                // під час перетягування — не частіше ніж раз на ~0,15 с
-                guard draggingVolume, Date().timeIntervalSince(lastVolumeSent) > 0.15 else { return }
-                lastVolumeSent = Date()
-                face.control(.volume(Int(v)))
-            }
-            Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-        }
     }
 
     private func button(_ symbol: String, size: CGFloat, big: Bool = false, action: @escaping () -> Void) -> some View {
@@ -274,21 +248,7 @@ struct AppPlayerView: View {
                     player.cycleRepeat()
                 }
             }
-            HStack(spacing: 8) {
-                Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                Slider(value: $player.volume, in: 0...1).controlSize(.mini)
-                Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                Button { player.smartVolume.toggle() } label: {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(player.smartVolume ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
-                        .scaleEffect(1 + 0.25 * player.boost)
-                        .frame(width: 22, height: 22)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help(player.smartVolume ? "Розумна гучність увімкнена: кульмінації трохи гучніші" : "Розумна гучність вимкнена")
-            }
+
         }
     }
 
@@ -650,5 +610,64 @@ struct MiniPlayer: View {
         .frame(width: 30, height: 30)
         .contentShape(Circle())
         .onTapGesture(perform: action)
+    }
+}
+
+
+/// Гучність унизу головного екрана, прямо над вкладками: керує джерелом відкритої вкладки.
+struct VolumeBar: View {
+    @ObservedObject var face: FaceModel
+    @ObservedObject var player: AppPlayer
+    @State private var external: Double = 50
+    @State private var dragging = false
+    @State private var lastSent = Date.distantPast
+
+    private var externalTrack: NowPlayingTrack? {
+        guard face.playerTab != .app, let np = face.nowPlaying, np.canControl, np.volume != nil else { return nil }
+        return np
+    }
+
+    var body: some View {
+        if face.playerTab == .app {
+            row(Binding(get: { player.volume }, set: { player.volume = $0 }), range: 0...1) {
+                // ✨ розумна гучність — поруч із повзунком Budby
+                ZStack {
+                    Circle().fill(Color.white.opacity(0.001))
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(player.smartVolume ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
+                        .scaleEffect(1 + 0.25 * player.boost)
+                }
+                .frame(width: 26, height: 26)
+                .contentShape(Circle())
+                .onTapGesture { player.smartVolume.toggle() }
+                .help(player.smartVolume ? "Розумна гучність увімкнена: кульмінації трохи гучніші" : "Розумна гучність вимкнена")
+            }
+        } else if let np = externalTrack {
+            row($external, range: 0...100, editing: { e in
+                dragging = e
+                if !e { face.control(.volume(Int(external))) }
+            }) { EmptyView() }
+            .onAppear { if let v = np.volume { external = Double(v) } }
+            .onChange(of: np.volume) { _, v in if let v, !dragging { external = Double(v) } }
+            .onChange(of: external) { _, v in
+                // під час перетягування — не частіше ніж раз на ~0,15 с
+                guard dragging, Date().timeIntervalSince(lastSent) > 0.15 else { return }
+                lastSent = Date()
+                face.control(.volume(Int(v)))
+            }
+        }
+    }
+
+    private func row<Extra: View>(_ value: Binding<Double>, range: ClosedRange<Double>,
+                                  editing: @escaping (Bool) -> Void = { _ in },
+                                  @ViewBuilder extra: () -> Extra) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(.secondary)
+            Slider(value: value, in: range, onEditingChanged: editing).controlSize(.mini)
+            Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
+            extra()
+        }
+        .padding(.horizontal, 24)
     }
 }
