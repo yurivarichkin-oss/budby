@@ -100,7 +100,6 @@ struct FaceView: View {
         let eyesY = lookY * H * 0.08 + st.lift * H * live + nod * H * 0.045 + breathe * H * 0.012 * live
 
         return ZStack {
-            sceneBackdrop(fire: fire, neon: neon, savor: savor, t: t, W: W, H: H, glow: glow)
 
             // візор
             Capsule(style: .continuous)
@@ -181,6 +180,8 @@ struct FaceView: View {
             }
         }
         .frame(width: W, height: H)
+        // сцени кульмінацій — у фоні: не впливають на розмір і форму обличчя
+        .background { sceneBackdrop(fire: fire, neon: neon, savor: savor, t: t, W: W, H: H, glow: glow) }
         // «присідання» на ударі
         .scaleEffect(x: 1 + 0.03 * groove * g.squash, y: 1 - 0.05 * groove * g.squash, anchor: .bottom)
         // вперед-назад: голова наближається й нахиляється «носом» у перспективі

@@ -75,58 +75,70 @@ struct LightBeams: View {
     }
 }
 
-/// 😎 Темні окуляри з відблисками світла, що пробігають по скельцях.
+/// 😎 Окуляри як в емодзі: суцільні чорні скельця «вейфарер», товста верхня планка, білий глянцевий відблиск.
 struct Sunglasses: View {
     var eyeW: CGFloat, eyeH: CGFloat, gap: CGFloat
     var t: Double
     var compact: Bool
 
     var body: some View {
-        let lensW = eyeW * 2.2, lensH = eyeH * 1.12
-        HStack(spacing: gap * 0.35) {
-            lens(w: lensW, h: lensH, side: 0)
-            lens(w: lensW, h: lensH, side: 1)
+        let lensW = eyeW * 2.25, lensH = eyeH * 1.05
+        let bar = max(1.2, lensH * 0.17)
+        ZStack(alignment: .top) {
+            HStack(spacing: gap * 0.3) {
+                lens(w: lensW, h: lensH, side: 0)
+                lens(w: lensW, h: lensH, side: 1)
+            }
+            // верхня планка через обидва скельця + короткі дужки по боках
+            Capsule()
+                .fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.05)], startPoint: .top, endPoint: .bottom))
+                .overlay(Capsule().strokeBorder(Color(white: 0.5).opacity(0.6), lineWidth: compact ? 0.4 : 0.8))
+                .frame(width: lensW * 2 + gap * 0.3 + lensW * 0.3, height: bar)
+                .offset(y: -bar * 0.15)
         }
-        .overlay {   // перемичка
-            Capsule().fill(Color(white: 0.75)).frame(width: gap * 0.45, height: max(1, lensH * 0.07))
-                .offset(y: -lensH * 0.22)
-        }
+        .shadow(color: .black.opacity(0.45), radius: compact ? 0.5 : 2, y: compact ? 0.3 : 1.5)
     }
 
     private func lens(w: CGFloat, h: CGFloat, side: Int) -> some View {
-        let shape = RoundedRectangle(cornerRadius: h * 0.42, style: .continuous)
+        // зверху майже прямо, знизу — округло (як 😎)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: h * 0.12, bottomLeadingRadius: h * 0.55,
+                                           bottomTrailingRadius: h * 0.55, topTrailingRadius: h * 0.12,
+                                           style: .continuous)
         return shape
-            .fill(LinearGradient(colors: [Color(white: 0.05).opacity(0.96), Color(red: 0.12, green: 0.05, blue: 0.18).opacity(0.92)],
-                                 startPoint: .top, endPoint: .bottom))
+            .fill(LinearGradient(colors: [Color(white: 0.1), Color(white: 0.02)], startPoint: .top, endPoint: .bottom))
+            .overlay(alignment: .topLeading) {
+                // білий глянцевий відблиск, як в емодзі
+                Capsule()
+                    .fill(.white.opacity(0.85))
+                    .frame(width: w * 0.32, height: max(1, h * 0.11))
+                    .rotationEffect(.degrees(-28))
+                    .offset(x: w * 0.12, y: h * 0.3)
+            }
             .overlay {
                 if !compact {
+                    // кольорові вогники від неонового світла — тихо, в межах скла
                     ZStack {
-                        // смуга відблиску, що пробігає по скельцю
-                        let sweep = ((t * 0.35 + Double(side) * 0.18).truncatingRemainder(dividingBy: 1)) * 2.4 - 1.2
-                        Rectangle()
-                            .fill(LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: w * 0.22, height: h * 2)
-                            .rotationEffect(.degrees(28))
-                            .offset(x: w * sweep)
-                        // кольорові вогники, що відбиваються
                         ForEach(0..<3) { k in
                             let c: Color = [Color(red: 1, green: 0.3, blue: 0.8), Color(red: 0.3, green: 0.85, blue: 1),
                                             Color(red: 1, green: 0.8, blue: 0.35)][k]
                             Circle().fill(c)
-                                .frame(width: h * 0.16, height: h * 0.16)
+                                .frame(width: h * 0.14, height: h * 0.14)
                                 .blur(radius: 1.2)
-                                .offset(x: w * 0.3 * sin(t * 0.6 + Double(k * 2 + side)),
-                                        y: -h * 0.18 + h * 0.12 * cos(t * 0.8 + Double(k)))
-                                .opacity(0.5 + 0.5 * sin(t * 2 + Double(k * 3)))
+                                .offset(x: w * 0.28 * sin(t * 0.6 + Double(k * 2 + side)),
+                                        y: h * 0.1 + h * 0.12 * cos(t * 0.8 + Double(k)))
+                                .opacity(0.35 + 0.3 * sin(t * 2 + Double(k * 3)))
                         }
                     }
                     .frame(width: w, height: h)
-                    .mask(shape)                // відблиски — строго в межах скла
+                    .mask(shape)
                     .compositingGroup()
                     .blendMode(.plusLighter)
                 }
             }
-            .overlay(shape.strokeBorder(Color(white: 0.8).opacity(0.7), lineWidth: compact ? 0.6 : 1.2))
+            // тонка світліша кромка — щоб чорні скельця читалися на темному візорі
+            .overlay(shape.strokeBorder(LinearGradient(colors: [Color(white: 0.55), Color(white: 0.2)],
+                                                       startPoint: .top, endPoint: .bottom),
+                                        lineWidth: compact ? 0.5 : 1.1))
             .frame(width: w, height: h)
     }
 }
