@@ -34,6 +34,11 @@ final class AppPlayer: ObservableObject {
     @Published private(set) var onlineQuery = ""
     @Published private(set) var searchingOnline = false
     private var searchTask: Task<Void, Never>?
+    /// Вподобані треки (з плейлиста LM) — для сердечка.
+    @Published private(set) var liked: Set<String> = []
+    /// Готуємо добірку «✨ Від Budby».
+    @Published private(set) var makingMix = false
+    static let mixPlaylist = LibraryPlaylist(id: "budby-mix", title: "✨ Від Budby")
     private var loadedAt = Date.distantPast
     private var refreshTimer: Timer?
 
@@ -121,6 +126,7 @@ final class AppPlayer: ObservableObject {
             do {
                 async let feed = YTDLP.json(["--flat-playlist", "-J", "https://www.youtube.com/feed/playlists"])
                 var list = [LibraryPlaylist(id: "LM", title: "❤ Вподобані")]
+                if store.loadTracks(Self.mixPlaylist.id) != nil { list.append(Self.mixPlaylist) }
                 for e in (try await feed)["entries"] as? [[String: Any]] ?? [] {
                     guard let id = e["id"] as? String, let title = e["title"] as? String,
                           id != "LM", id != "LL" else { continue }
@@ -149,13 +155,52 @@ final class AppPlayer: ObservableObject {
         }
     }
 
+    // MARK: - Лайки й добірка
+
+    func isLiked(_ t: LibraryTrack) -> Bool { liked.contains(t.id) }
+
+    /// Лайк просто в акаунт YouTube Music (трек з'явиться у «Вподобаних» і на сайті).
+    func toggleLike(_ t: LibraryTrack) {
+        let on = !liked.contains(t.id)
+        if on { liked.insert(t.id) } else { liked.remove(t.id) }
+        Task {
+            do {
+                if on { try await YTMusicAPI.like(t.id) } else { try await YTMusicAPI.unlike(t.id) }
+                // одразу оновлюємо збережений список «Вподобаних»
+                var lm = store.loadTracks("LM") ?? []
+                lm.removeAll { $0.id == t.id }
+                if on { lm.insert(t, at: 0) }
+                await store.saveTracks(lm, playlist: "LM")
+                if selectedPlaylist?.id == "LM" { withAnimation { tracks = lm } }
+                rebuildLibrary()
+            } catch {
+                if on { liked.remove(t.id) } else { liked.insert(t.id) }   // не вдалось — повертаємо як було
+            }
+        }
+    }
+
+    /// Складає добірку з того, що ти слухаєш, і вмикає її. false — не вийшло.
+    func makeMix() async -> Bool {
+        guard state == .ready, !makingMix else { return false }
+        makingMix = true
+        defer { makingMix = false }
+        let likedTracks = store.loadTracks("LM") ?? []
+        let mix = await Recommender.mix(liked: likedTracks, known: Set(library.map(\.id)))
+        guard !mix.isEmpty else { return false }
+        await store.saveTracks(mix, playlist: Self.mixPlaylist.id)
+        if !playlists.contains(Self.mixPlaylist) { playlists.insert(Self.mixPlaylist, at: min(1, playlists.count)) }
+        select(Self.mixPlaylist)
+        play(mix[0], in: mix)
+        return true
+    }
+
     // MARK: - Пошук
 
     /// Бібліотека для пошуку: усі плейлисти (з диска одразу, з мережі — у фоні, якщо застаріли).
     private func indexLibrary(_ list: [LibraryPlaylist]) {
         rebuildLibrary()
         Task {
-            for p in list {
+            for p in list where p.id != Self.mixPlaylist.id {
                 let file = YTDLP.supportDir.appendingPathComponent("library/\(p.id).json")
                 let age = ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date)
                     .map { Date().timeIntervalSince($0) } ?? .infinity
@@ -178,6 +223,7 @@ final class AppPlayer: ObservableObject {
             }
         }
         library = all
+        liked = Set((selectedPlaylist?.id == "LM" ? tracks : store.loadTracks("LM") ?? []).map(\.id))
     }
 
     func searchLibrary(_ q: String) -> [LibraryTrack] {
@@ -212,7 +258,7 @@ final class AppPlayer: ObservableObject {
 
     /// Тихо перечитує поточний плейлист (список не зникає, поки йде оновлення).
     func refresh(ifOlderThan age: TimeInterval = 0) {
-        guard state == .ready, let p = selectedPlaylist, !loadingTracks, !refreshing,
+        guard state == .ready, let p = selectedPlaylist, p.id != Self.mixPlaylist.id, !loadingTracks, !refreshing,
               Date().timeIntervalSince(loadedAt) >= age else { return }
         refreshing = true
         Task {
@@ -232,6 +278,12 @@ final class AppPlayer: ObservableObject {
     func select(_ p: LibraryPlaylist) {
         selectedPlaylist = p
         UserDefaults.standard.set(p.id, forKey: "playlist")
+        if p.id == Self.mixPlaylist.id {
+            loadTask?.cancel()
+            tracks = store.loadTracks(p.id) ?? []
+            loadingTracks = false
+            return
+        }
         loadTask?.cancel()
         loadingTracks = true
         loadTask = Task {
@@ -351,8 +403,15 @@ final class AppPlayer: ObservableObject {
         position = s
     }
 
+    private var lastStarted: LibraryTrack?
+
     private func startCurrent() {
+        // скільки дослухали попередній — для «що тобі подобається»
+        if let prev = lastStarted, duration > 0 {
+            PlayHistory.shared.record(prev, fraction: position / duration)
+        }
         guard let t = current else { return }
+        lastStarted = t
         player.pause()
         position = 0
         duration = t.duration

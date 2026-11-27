@@ -25,7 +25,7 @@ enum MusicSearch {
     }
 
     /// Усі рядки результатів (musicResponsiveListItemRenderer), де б вони не лежали у відповіді.
-    private static func items(in o: Any) -> [[String: Any]] {
+    static func items(in o: Any) -> [[String: Any]] {
         if let d = o as? [String: Any] {
             if let r = d["musicResponsiveListItemRenderer"] as? [String: Any] { return [r] }
             return d.values.flatMap(items)
@@ -34,7 +34,7 @@ enum MusicSearch {
         return []
     }
 
-    private static func parse(_ r: [String: Any]) -> LibraryTrack? {
+    static func parse(_ r: [String: Any]) -> LibraryTrack? {
         guard let id = (r["playlistItemData"] as? [String: Any])?["videoId"] as? String else { return nil }
         let cols = (r["flexColumns"] as? [[String: Any]] ?? []).map { c -> String in
             let runs = ((c["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any])?["text"] as? [String: Any])?["runs"]

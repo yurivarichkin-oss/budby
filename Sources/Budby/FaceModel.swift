@@ -92,6 +92,8 @@ final class FaceModel: ObservableObject {
     private var reactionStart = 0.0
     private var reactionID = 0
 
+    func react(_ r: Reaction) { react([r]) }
+
     func react(_ options: [Reaction]) {
         guard let r = options.randomElement() else { return }
         reactionID += 1

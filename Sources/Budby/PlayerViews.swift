@@ -237,6 +237,7 @@ struct AppPlayerView: View {
                 }
                 Spacer(minLength: 0)
                 if player.buffering { ProgressView().controlSize(.small) }
+                heart(t, size: 15)
             }
             if player.duration > 0 {
                 let pos = seeking ? seekValue : player.position
@@ -389,7 +390,9 @@ struct AppPlayerView: View {
                         if searching {
                             searchResults
                         } else {
-                            ForEach(shown) { t in row(t, in: player.tracks).id(t.id) }
+                            ForEach(shown) { t in
+                                row(t, in: player.tracks, showHeart: player.selectedPlaylist?.id == AppPlayer.mixPlaylist.id).id(t.id)
+                            }
                         }
                     }
                 }
@@ -438,7 +441,7 @@ struct AppPlayerView: View {
             .padding(.vertical, 10)
         } else if onlineFresh && !player.online.isEmpty {
             section("YouTube Music", player.online.count)
-            ForEach(player.online) { t in row(t, in: player.online).id("o-" + t.id) }
+            ForEach(player.online) { t in row(t, in: player.online, showHeart: true).id("o-" + t.id) }
         } else if onlineFresh {
             Text(local.isEmpty ? "Нічого не знайдено" : "У YouTube Music нічого більше")
                 .font(.system(size: 11)).foregroundStyle(.tertiary).padding(.vertical, 10)
@@ -463,7 +466,22 @@ struct AppPlayerView: View {
         .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 2)
     }
 
-    private func row(_ t: LibraryTrack, in list: [LibraryTrack]) -> some View {
+    private func heart(_ t: LibraryTrack, size: CGFloat) -> some View {
+        let on = player.isLiked(t)
+        return Button { player.toggleLike(t) } label: {
+            Image(systemName: on ? "heart.fill" : "heart")
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(on ? Color(red: 1, green: 0.4, blue: 0.55) : .secondary)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: on)
+                .frame(width: size + 10, height: size + 10)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(on ? "Прибрати з вподобаних" : "Вподобати в YouTube Music")
+    }
+
+    private func row(_ t: LibraryTrack, in list: [LibraryTrack], showHeart: Bool = false) -> some View {
         let on = player.current?.id == t.id
         return Button { player.play(t, in: list) } label: {
             HStack(spacing: 8) {
@@ -491,5 +509,11 @@ struct AppPlayerView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if showHeart { heart(t, size: 11).padding(.trailing, 44) }
+        }
+        .contextMenu {
+            Button(player.isLiked(t) ? "Прибрати з вподобаних" : "Вподобати") { player.toggleLike(t) }
+        }
     }
 }

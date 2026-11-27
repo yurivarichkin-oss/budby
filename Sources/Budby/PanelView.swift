@@ -29,6 +29,7 @@ struct PanelView: View {
     @ObservedObject var player: AppPlayer
     @ObservedObject var spotify: SpotifyLibrary
     @AppStorage("onboarded") private var onboarded = false
+    @AppStorage("mixUsed") private var mixUsed = false
     var onQuit: () -> Void
     @State private var showExtras = false
 
@@ -50,6 +51,9 @@ struct PanelView: View {
             ZStack(alignment: .top) {
                 FaceView(face: face, compact: !ex)
                     .frame(width: faceSize.width, height: faceSize.height)
+                    .contentShape(Capsule())
+                    .onTapGesture { if ex { suggest() } }
+                    .help("Тицни — підберу музику під твій смак")
                     .padding(.top, ex ? 30 : 0)
 
                 if ex {
@@ -68,12 +72,34 @@ struct PanelView: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: face.playerTab)
     }
 
+    /// Тицнули на робота: аналізує, що ти слухаєш, і вмикає добірку «✨ Від Budby».
+    private func suggest() {
+        guard player.state == .ready else {
+            face.react(.huh)
+            face.playerTab = .app   // там кнопка «Під'єднати YouTube Music»
+            return
+        }
+        guard !player.makingMix else { return }
+        mixUsed = true
+        face.react(.thinking)
+        Task {
+            let ok = await player.makeMix()
+            face.react(ok ? .gotIt : .oops)
+            if ok { face.playerTab = .app }
+        }
+    }
+
     private var details: some View {
         VStack(spacing: 16) {
             if !onboarded {
                 OnboardingView(player: player, spotify: spotify, face: face) { onboarded = true }
                     .padding(.horizontal, 22)
             } else {
+            if !mixUsed && player.state == .ready {
+                Text("👆 Тицни на мене — підберу музику під твій смак")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                    .padding(.top, -8)
+            }
             PlayerTabs(face: face)
 
             Group {

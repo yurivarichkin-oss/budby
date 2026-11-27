@@ -29,6 +29,8 @@ enum Reaction: CaseIterable {
     case huh, freeze, aww
     // музика знову грає
     case yay, letsGo
+    // добірка: думає → «тримай!» або «не вийшло»
+    case thinking, gotIt, oops
 
     static let newTrack: [Reaction] = [.whoa, .whoa, .curious, .hmm, .yes]
     static let paused: [Reaction] = [.huh, .freeze, .aww]
@@ -45,6 +47,9 @@ enum Reaction: CaseIterable {
         case .aww: "ну от…"
         case .yay: "♪"
         case .letsGo: "давай!"
+        case .thinking: "хмм…"
+        case .gotIt: "тримай!"
+        case .oops: "не вийшло…"
         }
     }
 
@@ -130,6 +135,29 @@ enum Reaction: CaseIterable {
                 (1.0, Pose(smile: 0.6, mute: 0.3, bubble: 0.3)),
                 (1.4, Pose()),
             ]
+        case .thinking:   // думає: очі бігають, голова нахилена (цикл — див. pose(at:))
+            return [
+                (0, Pose(mute: 1)),
+                (0.3, Pose(tilt: 8, lid: 0.3, lookX: -0.8, lookY: -0.5, mute: 1, bubble: 1)),
+                (0.9, Pose(tilt: 8, lid: 0.3, lookX: 0.8, lookY: -0.5, mute: 1, bubble: 1)),
+                (1.5, Pose(tilt: 8, lid: 0.3, lookX: -0.8, lookY: -0.5, mute: 1, bubble: 1)),
+                (60, Pose(tilt: 8, lid: 0.3, lookX: -0.8, lookY: -0.5, mute: 1, bubble: 1)),
+            ]
+        case .gotIt:   // «тримай!» — радісний підскок
+            return [
+                (0, Pose(mute: 1)),
+                (0.12, Pose(dy: -0.09, scale: 1.15, smile: 0.9, mute: 1, bubble: 1)),
+                (0.35, Pose(smile: 0.9, mute: 0.8, bubble: 1)),
+                (1.3, Pose(smile: 0.7, mute: 0.3, bubble: 0.4)),
+                (1.7, Pose()),
+            ]
+        case .oops:
+            return [
+                (0, Pose(mute: 1)),
+                (0.4, Pose(dy: 0.05, droop: 0.6, mute: 1, bubble: 1)),
+                (1.6, Pose(dy: 0.05, droop: 0.6, mute: 1, bubble: 1)),
+                (2.0, Pose()),
+            ]
         case .letsGo:   // «давай!» — два швидкі рішучі кивки
             return [
                 (0, Pose(mute: 1)),
@@ -145,6 +173,8 @@ enum Reaction: CaseIterable {
     var duration: Double { keys.last!.0 }
 
     func pose(at tau: Double) -> Pose {
+        // «думає» — очі бігають туди-сюди, доки не скасують
+        let tau = self == .thinking && tau > 0.3 ? 0.3 + (tau - 0.3).truncatingRemainder(dividingBy: 1.2) : tau
         let k = keys
         guard tau > 0 else { return k[0].1 }
         guard tau < duration else { return k.last!.1 }
