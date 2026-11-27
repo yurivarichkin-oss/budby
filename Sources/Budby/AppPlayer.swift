@@ -59,6 +59,16 @@ final class AppPlayer: ObservableObject {
 
     var current: LibraryTrack? { index.flatMap { queue.indices.contains($0) ? queue[$0] : nil } }
 
+    enum Repeat: String { case off, all, one }
+    @Published var shuffle = UserDefaults.standard.bool(forKey: "shuffle") {
+        didSet { UserDefaults.standard.set(shuffle, forKey: "shuffle"); reorder() }
+    }
+    @Published var repeatMode = Repeat(rawValue: UserDefaults.standard.string(forKey: "repeat") ?? "") ?? .all {
+        didSet { UserDefaults.standard.set(repeatMode.rawValue, forKey: "repeat"); prefetchNext() }
+    }
+    /// Черга в початковому порядку (щоб повернути його, коли вимикаєш перемішування).
+    private var baseQueue: [LibraryTrack] = []
+
     /// Почали грати в Budby (щоб поставити браузер на паузу й показати вкладку «Budby»).
     var onStartedPlaying: (() -> Void)?
     /// Змінилось підсилення кульмінації 0…1 (робот «збуджується»).
@@ -267,9 +277,41 @@ final class AppPlayer: ObservableObject {
     // MARK: - Відтворення
 
     func play(_ t: LibraryTrack, in list: [LibraryTrack]) {
-        queue = list
-        index = list.firstIndex(of: t) ?? 0
+        baseQueue = list
+        if shuffle {
+            // обраний трек — першим, решта — у випадковому порядку
+            queue = [t] + list.filter { $0 != t }.shuffled()
+            index = 0
+        } else {
+            queue = list
+            index = list.firstIndex(of: t) ?? 0
+        }
         startCurrent()
+    }
+
+    /// Перемішування увімкнули/вимкнули посеред черги — поточний трек лишається, далі — новий порядок.
+    private func reorder() {
+        guard let cur = current, !baseQueue.isEmpty else { return }
+        if shuffle {
+            queue = [cur] + baseQueue.filter { $0 != cur }.shuffled()
+            index = 0
+        } else {
+            queue = baseQueue
+            index = baseQueue.firstIndex(of: cur) ?? 0
+        }
+        prefetchNext()
+    }
+
+    func cycleRepeat() {
+        repeatMode = switch repeatMode { case .off: .all; case .all: .one; case .one: .off }
+    }
+
+    /// Індекс наступного треку з урахуванням повтору; nil — черга скінчилась.
+    private func nextIndex(auto: Bool) -> Int? {
+        guard let i = index, !queue.isEmpty else { return nil }
+        if auto && repeatMode == .one { return i }
+        if i + 1 < queue.count { return i + 1 }
+        return repeatMode == .off ? nil : 0
     }
 
     func toggle() {
@@ -280,9 +322,19 @@ final class AppPlayer: ObservableObject {
         if isPlaying { player.pause() } else { player.play(); onStartedPlaying?() }
     }
 
-    func next() {
-        guard let i = index, !queue.isEmpty else { return }
-        index = (i + 1) % queue.count
+    /// auto — трек дограв сам (тоді «повтор одного» грає його знову).
+    func next(auto: Bool = false) {
+        guard let n = nextIndex(auto: auto) else {
+            // черга скінчилась без повтору — зупиняємось на початку останнього треку
+            player.pause(); seek(0)
+            return
+        }
+        if n == 0, shuffle, repeatMode == .all, !auto || index != 0 {
+            // нове коло — новий випадковий порядок
+            queue = queue.shuffled()
+        }
+        if n == index { seek(0); player.play(); return }
+        index = n
         startCurrent()
     }
 
@@ -323,7 +375,7 @@ final class AppPlayer: ObservableObject {
                 if let o = endObserver { NotificationCenter.default.removeObserver(o) }
                 endObserver = NotificationCenter.default.addObserver(
                     forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
-                ) { [weak self] _ in MainActor.assumeIsolated { self?.next() } }
+                ) { [weak self] _ in MainActor.assumeIsolated { self?.next(auto: true) } }
                 player.replaceCurrentItem(with: item)
                 player.play()
                 onStartedPlaying?()
@@ -346,8 +398,8 @@ final class AppPlayer: ObservableObject {
 
     /// Наступний трек качаємо заздалегідь — стартує миттєво і вже проаналізований.
     private func prefetchNext() {
-        guard let i = index, queue.count > 1 else { return }
-        let next = queue[(i + 1) % queue.count]
+        guard let n = nextIndex(auto: true), n != index, queue.indices.contains(n) else { return }
+        let next = queue[n]
         Task {
             if let f = await store.fetch(next.id, urgent: true) {
                 _ = await ClimaxAnalyzer.analyze(f)

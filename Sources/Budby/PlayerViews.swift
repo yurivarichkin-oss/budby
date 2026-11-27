@@ -254,10 +254,16 @@ struct AppPlayerView: View {
                     .font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
                 }
             }
-            HStack(spacing: 26) {
+            HStack(spacing: 18) {
+                small("shuffle", on: player.shuffle,
+                      help: player.shuffle ? "Перемішування увімкнено" : "Перемішати") { player.shuffle.toggle() }
                 round("backward.fill", 17) { player.previous() }
                 round(player.isPlaying ? "pause.fill" : "play.fill", 22, big: true) { player.toggle() }
                 round("forward.fill", 17) { player.next() }
+                small(player.repeatMode == .one ? "repeat.1" : "repeat", on: player.repeatMode != .off,
+                      help: player.repeatMode == .off ? "Без повтору" : player.repeatMode == .all ? "Повтор плейлиста" : "Повтор треку") {
+                    player.cycleRepeat()
+                }
             }
             HStack(spacing: 8) {
                 Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(.secondary)
@@ -294,6 +300,19 @@ struct AppPlayerView: View {
             .offset(y: 3)
             .allowsHitTesting(false)
         }
+    }
+
+    private func small(_ symbol: String, on: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(on ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
+                .frame(width: 26, height: 26)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 
     private func round(_ symbol: String, _ size: CGFloat, big: Bool = false, action: @escaping () -> Void) -> some View {
