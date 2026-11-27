@@ -131,17 +131,20 @@ struct PanelView: View {
             HStack {
                 Text("Budby 0.1").font(.system(size: 11)).foregroundStyle(.tertiary)
                 Spacer()
-                Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings.toggle() }
-                } label: {
+                // кнопка налаштувань: велика скляна кругла, натискається вся
+                ZStack {
+                    Circle().fill(Color.white.opacity(0.001))
                     Image(systemName: "gearshape.fill")
-                        .font(.system(size: 13))
+                        .font(.system(size: 16))
+                        .foregroundStyle(showSettings ? .primary : .secondary)
                         .rotationEffect(.degrees(showSettings ? 90 : 0))
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(showSettings ? .primary : .secondary)
+                .frame(width: 34, height: 34)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(Circle())
+                .onTapGesture {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings.toggle() }
+                }
                 .help("Налаштування")
             }
             .padding(.horizontal, 22)
