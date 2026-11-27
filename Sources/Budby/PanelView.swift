@@ -19,6 +19,9 @@ final class PanelState: ObservableObject {
 enum Layout {
     static let panelSize = CGSize(width: 360, height: 910)
     static let card = CGSize(width: 312, height: 550)
+    static let cardRadius: CGFloat = 32
+    /// Відступ міні-плеєра від країв картки (збоку й знизу однаковий — тоді кути концентричні).
+    static let miniInset: CGFloat = 10
     static let trayFace = CGSize(width: 30, height: 18)
     static let bigFace = CGSize(width: 220, height: 124)
 }
@@ -66,7 +69,7 @@ struct PanelView: View {
                 }
             }
             .frame(width: cardSize.width, height: cardSize.height, alignment: .top)
-            .glassEffect(.regular, in: .rect(cornerRadius: ex ? 32 : 9))
+            .glassEffect(.regular, in: .rect(cornerRadius: ex ? Layout.cardRadius : 9))
             .position(center)
         }
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
@@ -179,9 +182,11 @@ struct PanelView: View {
                 .help("Налаштування")
             }
             .padding(showMini ? 10 : 0)
-            .glassEffect(showMini ? .regular : .identity, in: .rect(cornerRadius: 18))
-            .padding(.horizontal, showMini ? 12 : 22)
-            .padding(.bottom, 12)
+            // концентричні кути: радіус = радіус картки − відступ (однаковий збоку й знизу)
+            .glassEffect(showMini ? .regular : .identity,
+                         in: .rect(cornerRadius: Layout.cardRadius - Layout.miniInset, style: .continuous))
+            .padding(.horizontal, showMini ? Layout.miniInset : 22)
+            .padding(.bottom, Layout.miniInset)
             .animation(.spring(response: 0.4, dampingFraction: 0.85), value: showMini)
         }
         .frame(width: Layout.card.width)
