@@ -38,6 +38,7 @@ final class Listener {
             }
             player.onTrackChange = { [weak self] t in self?.appTrackChanged(t) }
             player.onEvent = { [weak self] e in
+                if case .pausedAtClimax = e { self?.face.getAngry(); return }
                 // лайк, перемішування, налаштування — частіше; пропуски й пошук — рідше
                 let chance: Double = switch e { case .quickSkip, .search: 0.35; case .like, .connected: 0.7; default: 0.55 }
                 self?.face.comment(e, chance: chance)
@@ -232,6 +233,8 @@ final class Listener {
 
     private func reactIfFree(_ options: [Reaction], now: Date, force: Bool = false) {
         guard face.auto else { return }
+        // не перебиваємо злість чи іншу «ручну» сценку (коментар, добірку…)
+        if let r = face.reaction, [.angry, .comment, .thinking, .gotIt, .areYouOk].contains(r) { return }
         // не частіше, ніж раз на 3 с; реакція на новий трек може перебити «знову грає»
         if !force && now.timeIntervalSince(lastReaction) < 3 { return }
         if force && now.timeIntervalSince(lastReaction) < 1 { return }

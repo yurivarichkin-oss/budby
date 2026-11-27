@@ -57,3 +57,24 @@ struct CloseButton: View {
         .help("Закрити")
     }
 }
+
+
+/// Єдиний стиль усіх бульбашок і хмаринок Budby: скло з темним відтінком, білий жирний заокруглений текст.
+struct SpeechBubbleStyle: ViewModifier {
+    var interactive = false
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 14, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 11).padding(.vertical, 6)
+            .background(Capsule().fill(Color.white.opacity(0.001)))   // уся бульбашка «клікабельна»
+            .glassEffect(interactive ? .regular.tint(.black.opacity(0.35)).interactive() : .regular.tint(.black.opacity(0.35)),
+                         in: .capsule)
+            .contentShape(Capsule())
+    }
+}
+
+extension View {
+    func speechBubble(interactive: Bool = false) -> some View { modifier(SpeechBubbleStyle(interactive: interactive)) }
+}

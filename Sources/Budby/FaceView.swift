@@ -7,6 +7,8 @@ struct EyeShape: Shape {
     var droop: CGFloat
     var lid: CGFloat
     var outerIsLeft: Bool
+    /// Злість: внутрішні кутики опускаються (насуплені «брови»).
+    var anger: CGFloat = 0
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
         get { AnimatablePair(smile, AnimatablePair(droop, lid)) }
@@ -18,9 +20,9 @@ struct EyeShape: Shape {
         var eye = Path(roundedRect: r, cornerRadius: min(w, h) / 2)
 
         // Повіка: прибираємо все над лінією від внутрішнього краю до зовнішнього.
-        let innerY = r.minY + lid * h * 0.5
+        let innerY = r.minY + (lid * 0.5 + anger * 0.6) * h
         let outerY = r.minY + (lid * 0.5 + droop * 0.55) * h
-        if innerY > r.minY + 0.01 || outerY > r.minY + 0.01 {
+        if innerY > r.minY + 0.01 || outerY > r.minY + 0.01 || anger > 0.01 {
             let (innerX, outerX) = outerIsLeft ? (r.maxX, r.minX) : (r.minX, r.maxX)
             func y(at x: CGFloat) -> CGFloat { innerY + (outerY - innerY) * (x - innerX) / (outerX - innerX) }
             let x0 = r.minX - w, x1 = r.maxX + w
@@ -77,9 +79,11 @@ struct FaceView: View {
         let eyeH = H * 0.58 * st.scale
         let eyeW = eyeH * 0.6
         let gap = W * (compact ? 0.14 : 0.16)
-        let glow = pp.hueMix > 0.001
+        var glow = pp.hueMix > 0.001
             ? Self.mix(st.color, Color(hue: (t * 1.3).truncatingRemainder(dividingBy: 1), saturation: 0.55, brightness: 1), pp.hueMix)
             : st.color
+        // злість — очі наливаються червоним
+        if pose.anger > 0.01 { glow = Self.mix(glow, Color(red: 1, green: 0.22, blue: 0.18), min(1, pose.anger * 1.1)) }
         // курсор: уважність змішує звичний погляд із поглядом на курсор
         let att = compact ? 0 : face.attention
         let sus = compact ? 0 : face.suspicion
@@ -176,14 +180,10 @@ struct FaceView: View {
             let alpha = pp.bubble > 0.01 ? pp.bubble : pose.bubble
             if !compact, alpha > 0.01, let text = face.bubbleText() {
                 Text(text)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .frame(maxWidth: 160)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 11).padding(.vertical, 6)
-                    .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+                    .speechBubble()
                     .scaleEffect(0.6 + 0.4 * alpha)
                     .opacity(alpha)
                     .offset(x: W * 0.2, y: -H * 0.12)
@@ -196,7 +196,8 @@ struct FaceView: View {
         return EyeShape(smile: min(1, st.smile * live + pose.smile + power.smile),
                         droop: min(1, st.droop * live + pose.droop),
                         lid: max(0, min(0.95, (st.lid + extraLid) * live + pose.lid + power.lid)),
-                        outerIsLeft: outerIsLeft)
+                        outerIsLeft: outerIsLeft,
+                        anger: pose.anger)
     }
 
     /// Змішування двох кольорів (для «самоперевірки» під час запуску).

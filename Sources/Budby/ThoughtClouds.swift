@@ -10,7 +10,7 @@ struct ThoughtClouds: View {
     var slowFade: Bool
     var pick: (MixMood) -> Void
 
-    private struct Spot { var mood: MixMood; var pos: CGPoint; var scale: Double; var phase: Double }
+    private struct Spot { var mood: MixMood; var pos: CGPoint; var scale: Double; var phase: Double; var emoji: Bool }
 
     /// Розкладка: точки на еліпсі довкола голови з випадковим поворотом і зсувом, настрої в довільному порядку.
     private var layout: [Spot] {
@@ -25,7 +25,8 @@ struct ThoughtClouds: View {
             let x = max(-104, min(104, rx * cos(a)))
             let y = max(-74, min(30, ry * sin(a)))
             return Spot(mood: m, pos: CGPoint(x: x, y: y), scale: .random(in: 0.92...1.06, using: &rng),
-                        phase: .random(in: 0..<(2 * .pi), using: &rng))
+                        phase: .random(in: 0..<(2 * .pi), using: &rng),
+                        emoji: Double.random(in: 0..<1, using: &rng) < 0.08)   // емодзі — зрідка, як сюрприз
         }
     }
 
@@ -44,7 +45,7 @@ struct ThoughtClouds: View {
                                 .frame(width: CGFloat(4 + k * 3), height: CGFloat(4 + k * 3))
                                 .offset(x: s.pos.x * (0.42 + 0.18 * Double(k)), y: s.pos.y * (0.42 + 0.18 * Double(k)))
                         }
-                        cloud(s.mood)
+                        cloud(s.mood, emoji: s.emoji)
                             .scaleEffect(s.scale)
                             .offset(x: s.pos.x + bob.width, y: s.pos.y + bob.height)
                     }
@@ -63,16 +64,10 @@ struct ThoughtClouds: View {
         .allowsHitTesting(visible)
     }
 
-    private func cloud(_ m: MixMood) -> some View {
-        HStack(spacing: 4) {
-            Text(m.emoji).font(.system(size: 13))
-            Text(m.title).font(.system(size: 11, weight: .semibold, design: .rounded))
-        }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(Capsule().fill(Color.white.opacity(0.001)))
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .contentShape(Capsule())
-        .onTapGesture { pick(m) }
+    private func cloud(_ m: MixMood, emoji: Bool) -> some View {
+        Text(emoji ? "\(m.title) \(m.emoji)" : m.title)
+            .speechBubble(interactive: true)   // той самий стиль, що й привітання
+            .onTapGesture { pick(m) }
         .help("Перебудувати добірку: \(m.title.lowercased())")
     }
 }

@@ -213,10 +213,18 @@ final class FaceModel: ObservableObject {
         react(.comment)
     }
 
+    /// Дуже злий: поставили на паузу саме на кульмінації.
+    func getAngry() {
+        guard power == .on else { return }
+        commentText = Phrases.line(for: .pausedAtClimax)
+        lastComment = Date().timeIntervalSinceReferenceDate
+        react(.angry)
+    }
+
     /// Текст бульбашки, що зараз видно (запуск/вимкнення, коментар або реакція).
     func bubbleText() -> String? {
         if case .on = power {} else { return powerText }
-        if reaction == .comment { return commentText }
+        if reaction == .comment || reaction == .angry { return commentText }
         return reaction?.bubbleText
     }
 

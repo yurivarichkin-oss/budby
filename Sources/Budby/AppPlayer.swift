@@ -430,7 +430,11 @@ final class AppPlayer: ObservableObject {
             if current != nil { startCurrent() } else if let first = tracks.first { play(first, in: tracks) }
             return
         }
-        if isPlaying { player.pause() } else { player.play(); onStartedPlaying?() }
+        if isPlaying {
+            // пауза саме тоді, коли розумна гучність піднімає кульмінацію, — робот дуже злий
+            if boost > 0.05 { onEvent?(.pausedAtClimax) }
+            player.pause()
+        } else { player.play(); onStartedPlaying?() }
     }
 
     /// auto — трек дограв сам (тоді «повтор одного» грає його знову).

@@ -22,7 +22,7 @@ enum Phrases {
     /// Події, які робот інколи коментує.
     enum Event {
         case like, unlike, quickSkip, shuffleOn, shuffleOff, repeatOne, repeatAll
-        case louder, quieter, offline, settings, search, connected, moodPicked(MixMood), smartVolumeOn
+        case louder, quieter, offline, settings, search, connected, moodPicked(MixMood), smartVolumeOn, pausedAtClimax
     }
 
     static func line(for e: Event) -> String {
@@ -42,13 +42,14 @@ enum Phrases {
         case .connected: ["о, твоя музика!", "бачу твою бібліотеку", "тепер ми в темі"]
         case .moodPicked(let m):
             switch m {
-            case .energy: ["енергію? тримай!", "запалимо 🔥", "буде драйв"]
+            case .energy: ["енергію? тримай!", "запалимо!", "буде драйв"]
             case .calm: ["спокій… так", "видихаємо", "м'якенько"]
-            case .fun: ["кайф! погнали", "буде весело 🎉", "вечірка!"]
-            case .focus: ["фокус. я тихо", "працюємо 🎯", "без зайвого"]
+            case .fun: ["кайф! погнали", "буде весело", "вечірка!"]
+            case .focus: ["фокус. я тихо", "працюємо", "без зайвого"]
             case .sad: ["буває… я поруч", "посумуємо разом", "тихо й щиро"]
             }
-        case .smartVolumeOn: ["кульмінації — на максимум ✨", "відчуєш момент"]
+        case .smartVolumeOn: ["кульмінації — на максимум", "відчуєш момент"]
+        case .pausedAtClimax: ["ей!", "на самому піку?!", "серйозно?!", "аррр!", "ну навіщо?!", "це ж найкраще місце!"]
         }
         return options.randomElement()!
     }

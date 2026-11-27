@@ -12,6 +12,7 @@ struct Pose {
     var lookX: Double = 0, lookY: Double = 0
     var mute: Double = 0      // 0…1 — наскільки приглушити кивання під музику
     var peek: Double = 0      // 0…1 — ліве око розплющується саме (підглядає крізь сон)
+    var anger: Double = 0     // 0…1 — злість: насуплені очі, червоне світіння
     var bubble: Double = 0    // 0…1 — видимість бульбашки
 
     static func lerp(_ a: Pose, _ b: Pose, _ k: Double) -> Pose {
@@ -19,7 +20,7 @@ struct Pose {
         return Pose(dy: l(a.dy, b.dy), dx: l(a.dx, b.dx), tilt: l(a.tilt, b.tilt), scale: l(a.scale, b.scale),
                     lid: l(a.lid, b.lid), smile: l(a.smile, b.smile), droop: l(a.droop, b.droop),
                     lookX: l(a.lookX, b.lookX), lookY: l(a.lookY, b.lookY), mute: l(a.mute, b.mute),
-                    peek: l(a.peek, b.peek), bubble: l(a.bubble, b.bubble))
+                    peek: l(a.peek, b.peek), anger: l(a.anger, b.anger), bubble: l(a.bubble, b.bubble))
     }
 }
 
@@ -38,6 +39,8 @@ enum Reaction: CaseIterable {
     case wakeUp, peek
     // короткий коментар до дії користувача (текст — у FaceModel.commentText); кивки не зупиняє
     case comment
+    // поставили на паузу саме на кульмінації — дуже злий
+    case angry
 
     static let newTrack: [Reaction] = [.whoa, .whoa, .curious, .hmm, .yes]
     static let paused: [Reaction] = [.huh, .freeze, .aww]
@@ -59,7 +62,7 @@ enum Reaction: CaseIterable {
         case .oops: "не вийшло…"
         case .areYouOk: "ти в нормі?"
         case .wakeUp: "а? що?"
-        case .comment: nil
+        case .comment, .angry: nil   // текст — у FaceModel.commentText
         case .peek: "ще хвилинку…"
         }
     }
@@ -182,6 +185,15 @@ enum Reaction: CaseIterable {
                 (2.6, Pose(tilt: 6, scale: 1.08, droop: 0.2, mute: 0.8, bubble: 0.3)),
                 (3.0, Pose()),
             ]
+        case .angry:   // насупився, почервонів, затрусив головою — і поволі відходить
+            return [
+                (0, Pose(mute: 1)),
+                (0.12, Pose(dy: -0.03, scale: 1.08, mute: 1, anger: 1, bubble: 1)),
+                (0.9, Pose(scale: 1.04, mute: 1, anger: 1, bubble: 1)),
+                (1.8, Pose(dy: 0.02, scale: 0.98, mute: 1, anger: 0.9, bubble: 1)),
+                (2.5, Pose(dy: 0.02, mute: 1, anger: 0.5, bubble: 0.4)),
+                (3.0, Pose()),
+            ]
         case .comment:   // легкий нахил голови й усмішка — кивки під музику тривають
             return [
                 (0, Pose()),
@@ -235,6 +247,10 @@ enum Reaction: CaseIterable {
         // «Щооо!?» — коротке тремтіння від несподіванки
         if self == .whoa, tau > 0.12, tau < 0.55 {
             p.tilt += 6 * sin(tau * 48) * (1 - (tau - 0.12) / 0.43)
+        }
+        // злість — сердите трусіння головою
+        if self == .angry, tau > 0.12, tau < 1.0 {
+            p.tilt += 8 * sin(tau * 42) * (1 - (tau - 0.12) / 0.88)
         }
         return p
     }
