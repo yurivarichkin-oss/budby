@@ -28,9 +28,27 @@ final class PlayHistory {
     }
 }
 
+/// Настрій добірки — хмаринки довкола робота.
+enum MixMood: String, CaseIterable, Identifiable {
+    case energy, calm, fun, focus, sad
+    var id: String { rawValue }
+    var emoji: String { switch self { case .energy: "🔥"; case .calm: "😌"; case .fun: "🎉"; case .focus: "🎯"; case .sad: "🥺" } }
+    var title: String { switch self { case .energy: "Енергія"; case .calm: "Спокій"; case .fun: "Кайф"; case .focus: "Фокус"; case .sad: "Сум" } }
+    /// Відповідні настрої в YouTube Music.
+    var youtube: [String] {
+        switch self {
+        case .energy: ["Energize", "Workout"]
+        case .calm: ["Chill"]
+        case .fun: ["Feel good", "Party"]
+        case .focus: ["Focus"]
+        case .sad: ["Sad"]
+        }
+    }
+}
+
 /// Добірка «✨ Від Budby»: улюблені виконавці → «радіо» YouTube Music від їхніх треків → нове для тебе.
 enum Recommender {
-    static func mix(liked: [LibraryTrack], known: Set<String>) async -> [LibraryTrack] {
+    static func mix(liked: [LibraryTrack], known: Set<String>, mood: MixMood? = nil) async -> [LibraryTrack] {
         let remote = (try? await YTMusicAPI.history()) ?? []
 
         // 1) вага виконавців: що слухав у Budby (з урахуванням пропусків), історія YouTube Music, лайки
@@ -69,9 +87,30 @@ enum Recommender {
             return all
         }
 
-        // 4) кандидати: що частіше трапляється в різних радіо — то краще; нове — ще краще
         let knownAll = known.union(remote.map(\.id)).union(liked.map(\.id))
         let knownTitles = Set((remote + liked).map { key($0) })
+
+        // під настрій: треки з офіційних добірок YouTube Music для цього настрою, підлаштовані під твій смак
+        if let mood {
+            let pool = await moodPool(mood)
+            let radioArtists = Set(radios.flatMap { $0 }.compactMap { $0.artist?.lowercased() })
+            let maxTaste = artistScore.values.max() ?? 1
+            var score: [String: (LibraryTrack, Double)] = [:]
+            for t in pool where !knownAll.contains(t.id) && !knownTitles.contains(key(t)) {
+                let a = t.artist?.lowercased() ?? ""
+                let taste = 2.5 * (artistScore[a] ?? 0) / maxTaste + (radioArtists.contains(a) ? 1.5 : 0)
+                score[key(t), default: (t, Double.random(in: 0..<0.5))].1 += 1 + taste
+            }
+            // радіо твоїх виконавців, якщо ці виконавці трапляються й у настрої
+            let poolArtists = Set(pool.compactMap { $0.artist?.lowercased() })
+            for t in radios.flatMap({ $0 }) where poolArtists.contains(t.artist?.lowercased() ?? "")
+                && !knownAll.contains(t.id) && !knownTitles.contains(key(t)) {
+                score[key(t), default: (t, 0)].1 += 2
+            }
+            return diverse(score.values.sorted { $0.1 > $1.1 }.map(\.0))
+        }
+
+        // 4) кандидати: що частіше трапляється в різних радіо — то краще; нове — ще краще
         var score: [String: (LibraryTrack, Double)] = [:]
         for radio in radios {
             var seen = Set<String>()
@@ -83,9 +122,13 @@ enum Recommender {
             }
         }
 
-        // 5) не більше 2 треків одного виконавця, і не підряд
+        return diverse(score.values.sorted { $0.1 > $1.1 }.map(\.0))
+    }
+
+    /// Не більше 2 треків одного виконавця, і не підряд; 30 треків.
+    private static func diverse(_ sorted: [LibraryTrack]) -> [LibraryTrack] {
         var perArtist: [String: Int] = [:]
-        let ranked = score.values.sorted { $0.1 > $1.1 }.map(\.0).filter {
+        let ranked = sorted.filter {
             let a = $0.artist?.lowercased() ?? ""
             perArtist[a, default: 0] += 1
             return perArtist[a]! <= 2
@@ -96,6 +139,20 @@ enum Recommender {
             out.append(rest.remove(at: i))
         }
         return out
+    }
+
+    /// Треки з кількох випадкових офіційних добірок настрою (паралельно).
+    private static func moodPool(_ mood: MixMood) async -> [LibraryTrack] {
+        var ids: [String] = []
+        for name in mood.youtube {
+            ids += Array(((try? await YTMusicAPI.moodPlaylists(name)) ?? []).prefix(40).shuffled().prefix(6 / mood.youtube.count + 1))
+        }
+        return await withTaskGroup(of: [LibraryTrack].self) { g in
+            for id in ids { g.addTask { (try? await YTMusicAPI.playlistTracks(id)) ?? [] } }
+            var all: [LibraryTrack] = []
+            for await r in g { all += r }
+            return all
+        }
     }
 
     private static func key(_ t: LibraryTrack) -> String {

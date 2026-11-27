@@ -35,6 +35,9 @@ struct PanelView: View {
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("mixUsed") private var mixUsed = false
     @State private var showSettings = false
+    /// Хмаринки думок із настроями (10 с після того, як робот увімкнув добірку).
+    @State private var cloudsVisible = false
+    @State private var cloudsToken = 0
     var onQuit: () -> Void
     @State private var showExtras = false
 
@@ -60,6 +63,9 @@ struct PanelView: View {
                     .contentShape(Capsule())
                     .onTapGesture { if ex { suggest() } }
                     .help("Тицни — підберу музику під твій смак")
+                    .overlay {
+                        if ex { ThoughtClouds(visible: cloudsVisible) { pickMood($0) } }
+                    }
                     .padding(.top, ex ? 30 : 0)
 
                 if ex {
@@ -114,7 +120,33 @@ struct PanelView: View {
         Task {
             let ok = await player.makeMix()
             face.react(ok ? .gotIt : .oops)
-            if ok { face.playerTab = .app }
+            if ok {
+                face.playerTab = .app
+                showClouds()
+            }
+        }
+    }
+
+    /// Хмаринки з'являються на 10 с; якщо нічого не обрали — дуже плавно розчиняються.
+    private func showClouds() {
+        cloudsToken += 1
+        let token = cloudsToken
+        cloudsVisible = true
+        Task {
+            try? await Task.sleep(for: .seconds(10))
+            guard cloudsToken == token else { return }
+            withAnimation(.easeInOut(duration: 2.8)) { cloudsVisible = false }
+        }
+    }
+
+    /// Обрали настрій — робот перебудовує добірку під нього.
+    private func pickMood(_ m: MixMood) {
+        cloudsToken += 1
+        withAnimation(.easeOut(duration: 0.3)) { cloudsVisible = false }
+        face.react(.thinking)
+        Task {
+            let ok = await player.makeMix(mood: m)
+            face.react(ok ? .gotIt : .oops)
         }
     }
 

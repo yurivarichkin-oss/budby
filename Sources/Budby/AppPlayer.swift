@@ -227,12 +227,12 @@ final class AppPlayer: ObservableObject {
     }
 
     /// Складає добірку з того, що ти слухаєш, і вмикає її. false — не вийшло.
-    func makeMix() async -> Bool {
+    func makeMix(mood: MixMood? = nil) async -> Bool {
         guard state == .ready, !makingMix else { return false }
         makingMix = true
         defer { makingMix = false }
         let likedTracks = store.loadTracks("LM") ?? []
-        let mix = await Recommender.mix(liked: likedTracks, known: Set(library.map(\.id)))
+        let mix = await Recommender.mix(liked: likedTracks, known: Set(library.map(\.id)), mood: mood)
         guard !mix.isEmpty else { return false }
         await store.saveTracks(mix, playlist: Self.mixPlaylist.id)
         if !playlists.contains(Self.mixPlaylist) { playlists.insert(Self.mixPlaylist, at: min(1, playlists.count)) }

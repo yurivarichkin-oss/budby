@@ -39,9 +39,40 @@ enum YTMusicAPI {
         return panelItems(in: j).compactMap(parsePanel)
     }
 
+    // MARK: - Настрої YouTube Music («Chill», «Energize»…)
+
+    /// Офіційні добірки для настрою (назва англійською, як у YouTube Music) → id плейлистів.
+    static func moodPlaylists(_ mood: String) async throws -> [String] {
+        let all = try await post("browse", ["browseId": "FEmusic_moods_and_genres"], hl: "en")
+        guard let button = find("musicNavigationButtonRenderer", in: all).first(where: {
+            text($0["buttonText"])?.caseInsensitiveCompare(mood) == .orderedSame
+        }),
+            let ep = ((button["clickCommand"] as? [String: Any])?["browseEndpoint"] as? [String: Any]),
+            let params = ep["params"] as? String else { return [] }
+        let page = try await post("browse", ["browseId": "FEmusic_moods_and_genres_category", "params": params], hl: "en")
+        return find("musicTwoRowItemRenderer", in: page).compactMap {
+            (((($0["navigationEndpoint"] as? [String: Any])?["browseEndpoint"]) as? [String: Any])?["browseId"] as? String)
+        }.filter { $0.hasPrefix("VL") }
+    }
+
+    /// Треки плейлиста (browseId «VL…»).
+    static func playlistTracks(_ browseID: String) async throws -> [LibraryTrack] {
+        let j = try await post("browse", ["browseId": browseID])
+        return MusicSearch.items(in: j).compactMap(MusicSearch.parse)
+    }
+
+    private static func find(_ key: String, in o: Any) -> [[String: Any]] {
+        if let d = o as? [String: Any] {
+            if let r = d[key] as? [String: Any] { return [r] }
+            return d.values.flatMap { find(key, in: $0) }
+        }
+        if let a = o as? [Any] { return a.flatMap { find(key, in: $0) } }
+        return []
+    }
+
     // MARK: - Запит
 
-    private static func post(_ endpoint: String, _ body: [String: Any]) async throws -> Any {
+    private static func post(_ endpoint: String, _ body: [String: Any], hl: String = "uk") async throws -> Any {
         let cookies = try await cookieHeader()
         guard let sapisid = cookies.sapisid else { throw Failure.notSignedIn }
         var req = URLRequest(url: URL(string: "\(origin)/youtubei/v1/\(endpoint)?prettyPrint=false")!)
@@ -54,7 +85,7 @@ enum YTMusicAPI {
             "X-Goog-AuthUser": "0",
         ] { req.setValue(v, forHTTPHeaderField: k) }
         var b = body
-        b["context"] = ["client": ["clientName": "WEB_REMIX", "clientVersion": "1.20251110.01.00", "hl": "uk"]]
+        b["context"] = ["client": ["clientName": "WEB_REMIX", "clientVersion": "1.20251110.01.00", "hl": hl]]
         req.httpBody = try JSONSerialization.data(withJSONObject: b)
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
