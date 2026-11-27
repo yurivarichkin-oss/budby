@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let face = FaceModel()
     var player: AppPlayer!
     var spotify: SpotifyLibrary!
+    var local: LocalLibrary!
     var tray: TrayController?
     var listener: Listener?
 
@@ -12,7 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         face.boot()   // пробудження робота
         player = AppPlayer()
         spotify = SpotifyLibrary()
-        tray = TrayController(face: face, player: player, spotify: spotify)
+        local = LocalLibrary()
+        tray = TrayController(face: face, player: player, spotify: spotify, local: local)
         // перший запуск — після пробудження робот сам показує, звідки слухати музику
         if !UserDefaults.standard.bool(forKey: "onboarded") {
             DispatchQueue.main.asyncAfter(deadline: .now() + PowerPose.bootDuration + 0.3) { [weak self] in self?.tray?.show() }

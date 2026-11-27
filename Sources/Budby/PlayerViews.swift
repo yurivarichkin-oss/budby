@@ -9,7 +9,8 @@ struct PlayerTabs: View {
         if face.availableTabs.count > 1 {
             PillPicker(face.availableTabs, selection: $face.playerTab, height: 28) { t in
                 switch t {
-                case .app: Label("YouTube", systemImage: "play.circle")
+                case .app: face.youtubeConnected ? Label("YouTube", systemImage: "play.circle")
+                                                 : Label("Бібліотека", systemImage: "music.note.house")
                 case .spotify: Label("Spotify", systemImage: "dot.radiowaves.right")
                 case .browser: Label(browserTitle, systemImage: browserTitle == "Spotify" ? "dot.radiowaves.right" : "globe")
                 }
@@ -184,6 +185,7 @@ struct ExternalPlayerView: View {
 /// Вкладка «Budby»: власний плеєр із бібліотекою YouTube Music.
 struct AppPlayerView: View {
     @ObservedObject var player: AppPlayer
+    @EnvironmentObject var local: LocalLibrary
     @State private var seekValue: Double = 0
     @State private var seeking = false
     @State private var query = ""
@@ -195,11 +197,7 @@ struct AppPlayerView: View {
     var body: some View {
         switch player.state {
         case .disconnected:
-            message("sparkles", "Твоя музика в Budby",
-                    "Під'єднай YouTube Music — Budby візьме вхід із Chrome, де ти вже залогінений.") {
-                Button("Під'єднати YouTube Music") { player.connect() }
-                    .buttonStyle(.glassProminent)
-            }
+            LocalLibraryView(local: local, player: player)
         case .connecting:
             message("arrow.triangle.2.circlepath", "Під'єднуюсь…", "Беру твою бібліотеку з YouTube Music") {
                 ProgressView().controlSize(.small)

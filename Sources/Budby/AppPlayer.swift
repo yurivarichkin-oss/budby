@@ -14,6 +14,8 @@ struct LibraryTrack: Identifiable, Hashable {
     let artist: String?
     let duration: Double
     let thumbnail: URL?
+    /// Локальний файл (бібліотека на Mac); nil — трек YouTube Music.
+    var file: URL? = nil
 }
 
 /// Власний плеєр Budby: бібліотека YouTube Music, потокове відтворення, своя гучність.
@@ -186,6 +188,16 @@ final class AppPlayer: ObservableObject {
 
     func isLiked(_ t: LibraryTrack) -> Bool { liked.contains(t.id) }
 
+    /// Трек можна грати без інтернету: свій файл або вже завантажений.
+    func isLocal(_ t: LibraryTrack) -> Bool { t.file != nil || store.isDownloaded(t.id) }
+
+    /// Перемішати й увімкнути список (бібліотека на Mac, коли YouTube Music не під'єднаний).
+    func playShuffled(_ list: [LibraryTrack]) {
+        guard let first = list.randomElement() else { return }
+        shuffle = true
+        play(first, in: list)
+    }
+
     /// Лайк треку, що грає в браузері (YouTube Music / YouTube).
     func toggleLike(_ np: NowPlayingTrack) {
         guard let id = np.videoID else { return }
@@ -194,6 +206,7 @@ final class AppPlayer: ObservableObject {
 
     /// Лайк просто в акаунт YouTube Music (трек з'явиться у «Вподобаних» і на сайті).
     func toggleLike(_ t: LibraryTrack) {
+        guard t.file == nil, state == .ready else { return }   // свої файли й без YouTube Music — не лайкаємо
         let on = !liked.contains(t.id)
         if on { liked.insert(t.id) } else { liked.remove(t.id) }
         Task {
@@ -445,9 +458,9 @@ final class AppPlayer: ObservableObject {
             PlayHistory.shared.record(prev, fraction: position / duration)
         }
         // «лише завантажене» — перескакуємо до найближчого треку, що є на диску
-        if offlineOnly, let i = index, !store.isDownloaded(queue[i].id) {
+        if offlineOnly, let i = index, !isLocal(queue[i]) {
             let order = Array(queue.indices[i...]) + Array(queue.indices[..<i])
-            guard let j = order.first(where: { store.isDownloaded(queue[$0].id) }) else {
+            guard let j = order.first(where: { isLocal(queue[$0]) }) else {
                 player.pause(); buffering = false
                 return
             }
@@ -464,7 +477,8 @@ final class AppPlayer: ObservableObject {
         Task {
             do {
                 // на диску — грає миттєво; інакше — потік, а файл качаємо паралельно
-                let local = store.isDownloaded(t.id) ? store.file(for: t.id) : nil
+                // свій файл на Mac → завантажене Budby → потік
+                let local = t.file ?? (store.isDownloaded(t.id) ? store.file(for: t.id) : nil)
                 let url: URL
                 if let local { url = local } else { url = try await stream(t.id) }
                 guard current?.id == t.id else { return }   // поки чекали — перемкнули
@@ -502,6 +516,7 @@ final class AppPlayer: ObservableObject {
     private func prefetchNext() {
         guard let n = nextIndex(auto: true), n != index, queue.indices.contains(n) else { return }
         let next = queue[n]
+        if let f = next.file { Task { _ = await ClimaxAnalyzer.analyze(f) }; return }   // свій файл — лише аналіз
         Task { await store.protect(Set([next.id] + (current.map { [$0.id] } ?? []))) }
         guard !offlineOnly else { return }
         Task {

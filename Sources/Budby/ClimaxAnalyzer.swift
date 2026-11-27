@@ -33,8 +33,19 @@ struct ClimaxMap: Codable {
 enum ClimaxAnalyzer {
     static let maxBoostDb = 3.0
 
+    /// Де зберігати аналіз: поруч із файлами Budby; для чужих файлів — у теці Budby (теки користувача не чіпаємо).
+    static func cacheURL(for file: URL) -> URL {
+        if file.path.hasPrefix(YTDLP.supportDir.path) {
+            return file.deletingPathExtension().appendingPathExtension("climax.json")
+        }
+        let dir = YTDLP.supportDir.appendingPathComponent("climax")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let key = file.path.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }
+        return dir.appendingPathComponent("\(key).json")
+    }
+
     static func cached(for file: URL) -> ClimaxMap? {
-        let url = file.deletingPathExtension().appendingPathExtension("climax.json")
+        let url = cacheURL(for: file)
         guard let d = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(ClimaxMap.self, from: d)
     }
@@ -44,7 +55,7 @@ enum ClimaxAnalyzer {
         return await Task.detached(priority: .utility) {
             guard let map = compute(file) else { return nil }
             if let d = try? JSONEncoder().encode(map) {
-                try? d.write(to: file.deletingPathExtension().appendingPathExtension("climax.json"))
+                try? d.write(to: cacheURL(for: file))
             }
             return map
         }.value

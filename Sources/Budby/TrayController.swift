@@ -59,20 +59,23 @@ final class TrayController: NSObject {
     private let face: FaceModel
     private let player: AppPlayer
     private let spotify: SpotifyLibrary
+    private let local: LocalLibrary
     private let state = PanelState()
     private lazy var panel: FacePanel = {
         let p = FacePanel()
         p.contentView = NSHostingView(rootView: PanelView(face: face, state: state, player: player, spotify: spotify, onQuit: { NSApp.terminate(nil) })
-            .environmentObject(player))
+            .environmentObject(player)
+            .environmentObject(local))
         return p
     }()
     private var monitors: [Any] = []
     private var isOpen = false
 
-    init(face: FaceModel, player: AppPlayer, spotify: SpotifyLibrary) {
+    init(face: FaceModel, player: AppPlayer, spotify: SpotifyLibrary, local: LocalLibrary) {
         self.face = face
         self.player = player
         self.spotify = spotify
+        self.local = local
         super.init()
         guard let button = item.button else { return }
         let host = PassthroughHostingView(rootView: TrayFace(face: face))

@@ -28,6 +28,7 @@ struct PanelView: View {
     @ObservedObject var state: PanelState
     @ObservedObject var player: AppPlayer
     @ObservedObject var spotify: SpotifyLibrary
+    @EnvironmentObject var local: LocalLibrary
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("mixUsed") private var mixUsed = false
     @State private var showSettings = false
@@ -71,6 +72,7 @@ struct PanelView: View {
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
         .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t != .browser }
         // вкладки лише під'єднаних сервісів; зникла поточна — переходимо на наявну
+        .onChange(of: player.state, initial: true) { _, s in face.youtubeConnected = s != .disconnected }
         .onChange(of: tabsKey, initial: true) { _, _ in
             let tabs = visibleTabs
             if face.availableTabs != tabs { face.availableTabs = tabs }
@@ -86,7 +88,7 @@ struct PanelView: View {
 
     private var visibleTabs: [FaceModel.PlayerTab] {
         var t: [FaceModel.PlayerTab] = []
-        if player.state != .disconnected { t.append(.app) }
+        t.append(.app)   // YouTube, а без нього — «Бібліотека» на Mac
         if spotify.state != .remote { t.append(.spotify) }
         t.append(.browser)
         return t
@@ -97,8 +99,10 @@ struct PanelView: View {
     /// Тицнули на робота: аналізує, що ти слухаєш, і вмикає добірку «✨ Від Budby».
     private func suggest() {
         guard player.state == .ready else {
-            face.react(.huh)
-            face.playerTab = .app   // там кнопка «Під'єднати YouTube Music»
+            // без YouTube Music — перемішуємо твою власну музику
+            let mine = local.files + local.downloaded
+            face.playerTab = .app
+            if mine.isEmpty { face.react(.huh) } else { face.react(.gotIt); player.playShuffled(mine) }
             return
         }
         guard !player.makingMix else { return }

@@ -73,6 +73,8 @@ final class FaceModel: ObservableObject {
 
     /// Вкладки, які зараз є (сервіс не під'єднаний — його вкладки нема).
     @Published var availableTabs: [PlayerTab] = [.app, .spotify, .browser]
+    /// YouTube Music під'єднаний (інакше перша вкладка — «Бібліотека» на Mac).
+    @Published var youtubeConnected = false
 
     /// Показати вкладку, якщо вона є; інакше — «Браузер».
     func show(_ t: PlayerTab) { playerTab = availableTabs.contains(t) ? t : .browser }
