@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import Foundation
+import SwiftUI
 
 struct LibraryPlaylist: Identifiable, Hashable {
     let id: String
@@ -25,6 +26,9 @@ final class AppPlayer: ObservableObject {
     @Published private(set) var selectedPlaylist: LibraryPlaylist?
     @Published private(set) var tracks: [LibraryTrack] = []
     @Published private(set) var loadingTracks = false
+    @Published private(set) var refreshing = false
+    private var loadedAt = Date.distantPast
+    private var refreshTimer: Timer?
 
     @Published private(set) var queue: [LibraryTrack] = []
     @Published private(set) var index: Int?
@@ -86,6 +90,10 @@ final class AppPlayer: ObservableObject {
             self?.buffering = s == .waitingToPlayAtSpecifiedRate
         }
         if UserDefaults.standard.bool(forKey: "connected") { connect() }
+        // плейлист тихо оновлюється: лайк на YouTube з'являється без перевибору плейлиста
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
     }
 
     // MARK: - Бібліотека
@@ -123,6 +131,25 @@ final class AppPlayer: ObservableObject {
         }
     }
 
+    /// Тихо перечитує поточний плейлист (список не зникає, поки йде оновлення).
+    func refresh(ifOlderThan age: TimeInterval = 0) {
+        guard state == .ready, let p = selectedPlaylist, !loadingTracks, !refreshing,
+              Date().timeIntervalSince(loadedAt) >= age else { return }
+        refreshing = true
+        Task {
+            defer { refreshing = false }
+            guard let j = try? await YTDLP.json(["--flat-playlist", "-J", "https://www.youtube.com/playlist?list=\(p.id)"]),
+                  selectedPlaylist?.id == p.id else { return }
+            let fresh = (j["entries"] as? [[String: Any]] ?? []).compactMap(Self.track)
+            loadedAt = Date()
+            offlineMode = false
+            guard fresh != tracks else { return }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { tracks = fresh }
+            await store.saveTracks(fresh, playlist: p.id)
+            if offline.contains(p.id) { downloadAll(p, fresh) }
+        }
+    }
+
     func select(_ p: LibraryPlaylist) {
         selectedPlaylist = p
         UserDefaults.standard.set(p.id, forKey: "playlist")
@@ -134,6 +161,7 @@ final class AppPlayer: ObservableObject {
                 let j = try await YTDLP.json(["--flat-playlist", "-J", "https://www.youtube.com/playlist?list=\(p.id)"])
                 guard !Task.isCancelled else { return }
                 tracks = (j["entries"] as? [[String: Any]] ?? []).compactMap(Self.track)
+                loadedAt = Date()
                 await store.saveTracks(tracks, playlist: p.id)
                 if offline.contains(p.id) { downloadAll(p, tracks) }   // нові треки в офлайн-плейлисті
             } catch {

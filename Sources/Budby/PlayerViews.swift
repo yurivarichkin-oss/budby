@@ -176,6 +176,16 @@ struct AppPlayerView: View {
     @ObservedObject var player: AppPlayer
     @State private var seekValue: Double = 0
     @State private var seeking = false
+    @State private var query = ""
+
+    /// Треки плейлиста з урахуванням пошуку (назва або виконавець).
+    private var shown: [LibraryTrack] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return player.tracks }
+        return player.tracks.filter {
+            $0.title.localizedStandardContains(q) || ($0.artist?.localizedStandardContains(q) ?? false)
+        }
+    }
 
     var body: some View {
         switch player.state {
@@ -319,16 +329,48 @@ struct AppPlayerView: View {
                     Label("офлайн", systemImage: "wifi.slash").font(.system(size: 10)).foregroundStyle(.orange)
                 }
                 if player.loadingTracks { ProgressView().controlSize(.mini) }
-                else { Text("\(player.tracks.count) треків").font(.system(size: 10)).foregroundStyle(.tertiary) }
+                else {
+                    Text(query.isEmpty ? "\(player.tracks.count) треків" : "\(shown.count) з \(player.tracks.count)")
+                        .font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
+                }
+                Button { player.refresh() } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(player.refreshing ? 360 : 0))
+                        .animation(player.refreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default,
+                                   value: player.refreshing)
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Оновити плейлист")
                 if let p = player.selectedPlaylist { offlineButton(p) }
             }
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+                TextField("Пошук у плейлисті", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .glassEffect(.regular, in: .capsule)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
-                        ForEach(player.tracks) { t in row(t).id(t.id) }
+                        ForEach(shown) { t in row(t).id(t.id) }
+                        if shown.isEmpty && !query.isEmpty {
+                            Text("Нічого не знайдено").font(.system(size: 11)).foregroundStyle(.tertiary)
+                                .padding(.top, 20)
+                        }
                     }
                 }
-                .frame(height: player.current == nil ? 290 : 130)
+                .frame(height: player.current == nil ? 260 : 110)
                 .onChange(of: player.current?.id) { _, id in
                     if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }

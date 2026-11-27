@@ -121,6 +121,7 @@ final class TrayController: NSObject {
         DispatchQueue.main.async { [self] in
             withAnimation(.spring(response: 0.55, dampingFraction: 0.74)) { state.expanded = true }
         }
+        MainActor.assumeIsolated { player.refresh(ifOlderThan: 30) }   // свіжі лайки при відкритті
         installMonitors()
     }
 
