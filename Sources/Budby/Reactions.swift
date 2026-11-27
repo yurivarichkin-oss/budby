@@ -1,0 +1,161 @@
+import Foundation
+
+/// Поза-«накладка» поверх настрою: короткі сценки на події (новий трек, пауза…).
+struct Pose {
+    var dy: Double = 0        // зсув голови вниз (+) / вгору (−), частка висоти
+    var dx: Double = 0
+    var tilt: Double = 0      // градуси
+    var scale: Double = 1     // розмір очей
+    var lid: Double = 0
+    var smile: Double = 0
+    var droop: Double = 0
+    var lookX: Double = 0, lookY: Double = 0
+    var mute: Double = 0      // 0…1 — наскільки приглушити кивання під музику
+    var bubble: Double = 0    // 0…1 — видимість бульбашки
+
+    static func lerp(_ a: Pose, _ b: Pose, _ k: Double) -> Pose {
+        func l(_ x: Double, _ y: Double) -> Double { x + (y - x) * k }
+        return Pose(dy: l(a.dy, b.dy), dx: l(a.dx, b.dx), tilt: l(a.tilt, b.tilt), scale: l(a.scale, b.scale),
+                    lid: l(a.lid, b.lid), smile: l(a.smile, b.smile), droop: l(a.droop, b.droop),
+                    lookX: l(a.lookX, b.lookX), lookY: l(a.lookY, b.lookY), mute: l(a.mute, b.mute),
+                    bubble: l(a.bubble, b.bubble))
+    }
+}
+
+enum Reaction: CaseIterable {
+    // новий трек
+    case whoa, curious, hmm, yes
+    // пауза
+    case huh, freeze, aww
+    // музика знову грає
+    case yay, letsGo
+
+    static let newTrack: [Reaction] = [.whoa, .whoa, .curious, .hmm, .yes]
+    static let paused: [Reaction] = [.huh, .freeze, .aww]
+    static let resumed: [Reaction] = [.yay, .letsGo]
+
+    var bubbleText: String? {
+        switch self {
+        case .whoa: "?!"
+        case .curious: "👀"
+        case .hmm: "хмм…"
+        case .yes: "йес!"
+        case .huh: "е?"
+        case .freeze: nil
+        case .aww: "ну от…"
+        case .yay: "♪"
+        case .letsGo: "давай!"
+        }
+    }
+
+    /// Ключові кадри: (час у секундах, поза). Між ними — плавна інтерполяція.
+    private var keys: [(Double, Pose)] {
+        switch self {
+        case .whoa:   // «Щооо!?» — підскочив, затрусився, прислухався, схвально кивнув
+            return [
+                (0, Pose(mute: 1)),
+                (0.12, Pose(dy: -0.12, scale: 1.35, mute: 1, bubble: 1)),
+                (0.5, Pose(dy: -0.05, scale: 1.3, mute: 1, bubble: 1)),
+                (0.85, Pose(tilt: 11, scale: 1.05, lid: 0.25, lookX: 0.8, lookY: -0.6, mute: 1, bubble: 1)),
+                (1.7, Pose(tilt: 13, scale: 1.02, lid: 0.3, lookX: 0.6, lookY: -0.4, mute: 1, bubble: 0)),
+                (1.95, Pose(dy: 0.05, mute: 0.8)),
+                (2.1, Pose(mute: 0.7)),
+                (2.25, Pose(dy: 0.04, mute: 0.6)),
+                (2.6, Pose()),
+            ]
+        case .curious:   // «О, що це?» — подався вперед, роззирнувся, нахилив голову
+            return [
+                (0, Pose(mute: 1)),
+                (0.2, Pose(dy: -0.03, scale: 1.15, mute: 1, bubble: 1)),
+                (0.55, Pose(scale: 1.12, lookX: -0.9, mute: 1, bubble: 1)),
+                (0.95, Pose(scale: 1.12, lookX: 0.9, mute: 1, bubble: 1)),
+                (1.4, Pose(tilt: -9, scale: 1.05, lid: 0.2, mute: 1, bubble: 0.4)),
+                (2.0, Pose(mute: 0.5)),
+                (2.3, Pose()),
+            ]
+        case .hmm:   // «Хмм…» — примружився, подумав, повільно кивнув
+            return [
+                (0, Pose(mute: 1)),
+                (0.35, Pose(tilt: 9, lid: 0.45, lookY: -0.5, mute: 1, bubble: 1)),
+                (1.4, Pose(tilt: 10, lid: 0.45, lookY: -0.5, mute: 1, bubble: 1)),
+                (1.7, Pose(dy: 0.06, lid: 0.3, mute: 1, bubble: 0.5)),
+                (1.9, Pose(lid: 0.2, mute: 1)),
+                (2.1, Pose(dy: 0.06, lid: 0.2, mute: 0.8)),
+                (2.35, Pose(mute: 0.5)),
+                (2.6, Pose()),
+            ]
+        case .yes:   // «Йес!» — радісно підстрибнув двічі
+            return [
+                (0, Pose(mute: 1)),
+                (0.12, Pose(dy: -0.09, scale: 1.1, smile: 0.9, mute: 1, bubble: 1)),
+                (0.3, Pose(dy: 0.02, smile: 0.9, mute: 1, bubble: 1)),
+                (0.45, Pose(dy: -0.07, scale: 1.08, smile: 0.9, mute: 1, bubble: 1)),
+                (0.65, Pose(smile: 0.9, mute: 0.6, bubble: 0.6)),
+                (1.3, Pose(smile: 0.6, mute: 0.3)),
+                (1.6, Pose()),
+            ]
+        case .huh:   // «Е?» — здивовано завмер, роззирається
+            return [
+                (0, Pose(mute: 1)),
+                (0.12, Pose(scale: 1.18, mute: 1, bubble: 1)),
+                (0.45, Pose(tilt: -12, scale: 1.1, lookX: -0.6, lookY: -0.6, mute: 1, bubble: 1)),
+                (1.6, Pose(tilt: -12, scale: 1.08, lookX: -0.5, lookY: -0.5, mute: 1, bubble: 0.6)),
+                (2.2, Pose(mute: 1)),
+            ]
+        case .freeze:   // завмер на півкивку й двічі кліпнув
+            return [
+                (0, Pose(mute: 1)),
+                (0.05, Pose(dy: 0.03, mute: 1)),
+                (0.3, Pose(dy: 0.03, mute: 1)),
+                (0.36, Pose(dy: 0.03, lid: 0.95, mute: 1)),
+                (0.46, Pose(dy: 0.03, mute: 1)),
+                (0.6, Pose(dy: 0.03, lid: 0.95, mute: 1)),
+                (0.7, Pose(dy: 0.03, scale: 1.1, mute: 1)),
+                (1.6, Pose(scale: 1.05, mute: 1)),
+                (2.0, Pose(mute: 1)),
+            ]
+        case .aww:   // «ну от…» — засмутився й опустив голову
+            return [
+                (0, Pose(mute: 1)),
+                (0.5, Pose(dy: 0.06, scale: 0.95, droop: 0.65, mute: 1, bubble: 1)),
+                (1.8, Pose(dy: 0.07, scale: 0.95, droop: 0.7, lookY: 0.4, mute: 1, bubble: 1)),
+                (2.4, Pose(dy: 0.03, droop: 0.3, mute: 1)),
+                (2.8, Pose(mute: 1)),
+            ]
+        case .yay:   // «О, знову!» — підстрибнув від радості
+            return [
+                (0, Pose(mute: 1)),
+                (0.12, Pose(dy: -0.08, scale: 1.12, smile: 0.9, mute: 1, bubble: 1)),
+                (0.35, Pose(smile: 0.9, mute: 0.7, bubble: 1)),
+                (1.0, Pose(smile: 0.6, mute: 0.3, bubble: 0.3)),
+                (1.4, Pose()),
+            ]
+        case .letsGo:   // «давай!» — два швидкі рішучі кивки
+            return [
+                (0, Pose(mute: 1)),
+                (0.12, Pose(dy: 0.07, lid: 0.2, smile: 0.4, mute: 1, bubble: 1)),
+                (0.26, Pose(smile: 0.4, mute: 1, bubble: 1)),
+                (0.4, Pose(dy: 0.07, lid: 0.2, smile: 0.4, mute: 1, bubble: 1)),
+                (0.6, Pose(smile: 0.3, mute: 0.5, bubble: 0.5)),
+                (1.0, Pose()),
+            ]
+        }
+    }
+
+    var duration: Double { keys.last!.0 }
+
+    func pose(at tau: Double) -> Pose {
+        let k = keys
+        guard tau > 0 else { return k[0].1 }
+        guard tau < duration else { return k.last!.1 }
+        var i = 0
+        while i + 1 < k.count && k[i + 1].0 <= tau { i += 1 }
+        let (t0, a) = k[i], (t1, b) = k[i + 1]
+        var p = Pose.lerp(a, b, GrooveMotion.smooth((tau - t0) / (t1 - t0)))
+        // «Щооо!?» — коротке тремтіння від несподіванки
+        if self == .whoa, tau > 0.12, tau < 0.55 {
+            p.tilt += 6 * sin(tau * 48) * (1 - (tau - 0.12) / 0.43)
+        }
+        return p
+    }
+}
