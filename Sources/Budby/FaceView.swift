@@ -80,8 +80,13 @@ struct FaceView: View {
         let glow = pp.hueMix > 0.001
             ? Self.mix(st.color, Color(hue: (t * 1.3).truncatingRemainder(dividingBy: 1), saturation: 0.55, brightness: 1), pp.hueMix)
             : st.color
-        let lookX = (face.look.width + groove * g.lookX + pose.lookX) * live + pp.lookX
-        let lookY = (face.look.height + pose.lookY) * live + pp.lookY
+        // курсор: уважність змішує звичний погляд із поглядом на курсор
+        let att = compact ? 0 : face.attention
+        let sus = compact ? 0 : face.suspicion
+        let idleLook = CGSize(width: face.look.width * (1 - att) + face.cursorLook.width * att * 1.15,
+                              height: face.look.height * (1 - att) + face.cursorLook.height * att)
+        let lookX = (idleLook.width + groove * g.lookX + pose.lookX) * live + pp.lookX
+        let lookY = (idleLook.height + pose.lookY) * live + pp.lookY
 
         return ZStack {
             // візор
@@ -131,9 +136,10 @@ struct FaceView: View {
             }
 
             HStack(spacing: gap) {
-                eye(outerIsLeft: true, st: st, pose: pose, power: pp, extraLid: groove * g.lid)
+                // підозра: обидва ока мружаться, а одне — сильніше
+                eye(outerIsLeft: true, st: st, pose: pose, power: pp, extraLid: groove * g.lid + sus * 0.55)
                     .scaleEffect(x: 1, y: 0.05 + 0.95 * pp.leftOpen)
-                eye(outerIsLeft: false, st: st, pose: pose, power: pp, extraLid: groove * g.lid)
+                eye(outerIsLeft: false, st: st, pose: pose, power: pp, extraLid: groove * g.lid + sus * 0.3)
                     .scaleEffect(x: 1, y: 0.05 + 0.95 * pp.rightOpen)
             }
             .frame(width: eyeW * 2 + gap, height: eyeH)
@@ -159,7 +165,8 @@ struct FaceView: View {
         .scaleEffect(1 + 0.04 * groove * g.depth)
         .rotation3DEffect(.degrees(-groove * g.depth * 8), axis: (x: 1, y: 0, z: 0),
                           anchor: .center, perspective: 0.5)
-        .rotationEffect(.degrees(groove * g.tilt * (compact ? 5 : 7) + (pose.tilt + pp.tilt) * (compact ? 0.6 : 1)))
+        .rotationEffect(.degrees(groove * g.tilt * (compact ? 5 : 7) + (pose.tilt + pp.tilt) * (compact ? 0.6 : 1)
+                                 + face.cursorLook.width * (att * 3 + sus * 5)))   // ледь повертає голову до курсора
         .offset(x: groove * g.dx * (compact ? 0.8 : W * 0.025) + pose.dx * W,
                 y: nod * (compact ? 0.9 : H * 0.035) + groove * g.depth * (compact ? 0.4 : H * 0.015)
                     + (pose.dy + pp.dy) * (compact ? H * 0.5 : H))

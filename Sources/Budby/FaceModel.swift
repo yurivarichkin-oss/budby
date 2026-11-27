@@ -109,6 +109,53 @@ final class FaceModel: ObservableObject {
 
     /// Підказка, як дозволити читати трек із браузера.
     @Published var nowPlayingHint: String?
+    // MARK: - Курсор: стежить, а коли курсор підкрадається — дивиться з підозрою
+
+    /// Куди дивиться на курсор (-1…1) і наскільки уважно (0…1). Оновлюється ~30 разів/с.
+    private(set) var cursorLook: CGSize = .zero
+    private(set) var attention: Double = 0
+    /// 0…1 — підозра: курсор ведуть повільно й обережно.
+    private(set) var suspicion: Double = 0
+    private var lastCursor: (p: CGPoint, t: Double)?
+    private var slowSince: Double?
+    private var stillSince: Double?
+    private var distractedUntil = 0.0
+    private var nextDistraction = Date().timeIntervalSinceReferenceDate + .random(in: 6...12)
+
+    /// Робот вільний: нічого не грає, нема сценок, запуску чи вимкнення.
+    var isIdleForCursor: Bool {
+        reaction == nil && power == .on && groove < 0.05 && level < 0.02 && (mood == .idle || mood == .happy)
+    }
+
+    /// rel — курсор відносно центру обличчя (точки, y — вгору); nil — курсор поза панеллю.
+    func cursorMoved(_ rel: CGPoint?) {
+        let now = Date().timeIntervalSinceReferenceDate
+        var targetAttention = 0.0, targetSuspicion = 0.0
+        if let rel, isIdleForCursor {
+            let speed: Double = lastCursor.map { hypot(rel.x - $0.p.x, rel.y - $0.p.y) / max(now - $0.t, 0.001) } ?? 0
+            lastCursor = (rel, now)
+            // повільно й обережно (але рухається) — підозріло; різкий рух — підозра зникає
+            if speed > 12 && speed < 160 { slowSince = slowSince ?? now } else if speed >= 160 { slowSince = nil }
+            if speed > 3 { stillSince = nil } else { stillSince = stillSince ?? now }
+            let still = stillSince.map { now - $0 } ?? 0
+            // інколи на мить відволікається
+            if now > nextDistraction {
+                distractedUntil = now + .random(in: 1.0...2.2)
+                nextDistraction = now + .random(in: 7...14)
+            }
+            targetAttention = now < distractedUntil ? 0 : (still > 3 ? 0.25 : 1)
+            if let s = slowSince, now - s > 0.6, now >= distractedUntil { targetSuspicion = 1 }
+            if still > 1.5 { slowSince = nil }
+            let target = CGSize(width: max(-1, min(1, rel.x / 140)), height: max(-0.8, min(0.8, -rel.y / 110)))
+            cursorLook.width += (target.width - cursorLook.width) * 0.25
+            cursorLook.height += (target.height - cursorLook.height) * 0.25
+        } else {
+            lastCursor = nil; slowSince = nil; stillSince = nil
+        }
+        attention += (targetAttention - attention) * (targetAttention > attention ? 0.2 : 0.06)
+        suspicion += (targetSuspicion - suspicion) * (targetSuspicion > suspicion ? 0.08 : 0.12)
+    }
+
     /// Коротка сценка поверх настрою (новий трек, пауза…).
     @Published private(set) var reaction: Reaction?
     private var reactionStart = 0.0

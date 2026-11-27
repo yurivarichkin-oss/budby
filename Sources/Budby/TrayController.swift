@@ -69,6 +69,7 @@ final class TrayController: NSObject {
         return p
     }()
     private var monitors: [Any] = []
+    private var cursorTimer: Timer?
     private var isOpen = false
 
     init(face: FaceModel, player: AppPlayer, spotify: SpotifyLibrary, local: LocalLibrary) {
@@ -148,12 +149,28 @@ final class TrayController: NSObject {
         }
         MainActor.assumeIsolated { player.refresh(ifOlderThan: 30) }   // свіжі лайки при відкритті
         installMonitors()
+        // курсор у межах панелі — робот за ним стежить (~30 разів/с)
+        cursorTimer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in
+            self?.trackCursor()
+        }
+    }
+
+    private func trackCursor() {
+        let m = NSEvent.mouseLocation
+        let card = cardRect.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY)
+        guard isOpen, card.contains(m) else { face.cursorMoved(nil); return }
+        // центр обличчя: зверху картки, під відступом
+        let center = NSPoint(x: card.midX, y: card.maxY - 30 - Layout.bigFace.height / 2)
+        face.cursorMoved(CGPoint(x: m.x - center.x, y: m.y - center.y))
     }
 
     private func close() {
         guard isOpen else { return }
         isOpen = false
         lastClose = Date()
+        cursorTimer?.invalidate()
+        cursorTimer = nil
+        face.cursorMoved(nil)
         removeMonitors()
         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { state.expanded = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { [self] in
