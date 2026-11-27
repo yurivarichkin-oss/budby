@@ -36,6 +36,8 @@ enum Reaction: CaseIterable {
     case areYouOk
     // спав, а тут курсор: прокинувся / лише підглянув одним оком
     case wakeUp, peek
+    // короткий коментар до дії користувача (текст — у FaceModel.commentText); кивки не зупиняє
+    case comment
 
     static let newTrack: [Reaction] = [.whoa, .whoa, .curious, .hmm, .yes]
     static let paused: [Reaction] = [.huh, .freeze, .aww]
@@ -57,6 +59,7 @@ enum Reaction: CaseIterable {
         case .oops: "не вийшло…"
         case .areYouOk: "ти в нормі?"
         case .wakeUp: "а? що?"
+        case .comment: nil
         case .peek: "ще хвилинку…"
         }
     }
@@ -178,6 +181,13 @@ enum Reaction: CaseIterable {
                 (1.96, Pose(tilt: 9, scale: 1.16, droop: 0.35, mute: 1, bubble: 1)),
                 (2.6, Pose(tilt: 6, scale: 1.08, droop: 0.2, mute: 0.8, bubble: 0.3)),
                 (3.0, Pose()),
+            ]
+        case .comment:   // легкий нахил голови й усмішка — кивки під музику тривають
+            return [
+                (0, Pose()),
+                (0.2, Pose(tilt: 6, smile: 0.35, bubble: 1)),
+                (1.9, Pose(tilt: 4, smile: 0.25, bubble: 1)),
+                (2.5, Pose()),
             ]
         case .wakeUp:   // повільно розплющується, кліпає, потягується
             return [

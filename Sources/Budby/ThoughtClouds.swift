@@ -16,12 +16,14 @@ struct ThoughtClouds: View {
     private var layout: [Spot] {
         var rng = SeededRandom(UInt64(truncatingIfNeeded: seed &* 7919 &+ 17))
         let moods = MixMood.allCases.shuffled(using: &rng)
-        let turn = Double.random(in: 0..<(2 * .pi), using: &rng)
+        // лише верхня дуга й боки — нижче рівня очей не опускаються (там обкладинка й вкладки)
+        let start = Double.random(in: 0.92...1.0, using: &rng) * .pi
+        let span = Double.random(in: 1.05...1.12, using: &rng) * .pi
         return moods.enumerated().map { i, m in
-            let a = turn + Double(i) * 2 * .pi / Double(moods.count) + Double.random(in: -0.2...0.2, using: &rng)
-            let rx = Double.random(in: 92...106, using: &rng), ry = Double.random(in: 52...66, using: &rng)
+            let a = start + span * Double(i) / Double(moods.count - 1) + Double.random(in: -0.08...0.08, using: &rng)
+            let rx = Double.random(in: 96...106, using: &rng), ry = Double.random(in: 62...72, using: &rng)
             let x = max(-104, min(104, rx * cos(a)))
-            let y = ry * sin(a) + 8
+            let y = max(-74, min(30, ry * sin(a)))
             return Spot(mood: m, pos: CGPoint(x: x, y: y), scale: .random(in: 0.92...1.06, using: &rng),
                         phase: .random(in: 0..<(2 * .pi), using: &rng))
         }

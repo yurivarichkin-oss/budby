@@ -126,6 +126,7 @@ struct PanelView: View {
             face.react(ok ? .gotIt : .oops)
             if ok {
                 face.playerTab = .app
+                try? await Task.sleep(for: .seconds(1.4))   // спершу «тримай!», потім хмаринки
                 showClouds()
             }
         }
@@ -151,7 +152,7 @@ struct PanelView: View {
         face.react(.thinking)
         Task {
             let ok = await player.makeMix(mood: m)
-            face.react(ok ? .gotIt : .oops)
+            if ok { face.comment(.moodPicked(m), force: true) } else { face.react(.oops) }
         }
     }
 
@@ -233,6 +234,7 @@ struct PanelView: View {
                 .contentShape(Circle())
                 .onTapGesture {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings.toggle() }
+                    if showSettings { face.comment(.settings, chance: 0.35) }
                 }
                 .help("Налаштування")
             }

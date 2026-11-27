@@ -195,6 +195,31 @@ final class FaceModel: ObservableObject {
 
     func react(_ r: Reaction) { react([r]) }
 
+    // MARK: - Репліки: привітання, прощання, коментарі
+
+    /// Що написано в бульбашці запуску/вимкнення (обирається щоразу нове).
+    private(set) var powerText = "привіт!"
+    /// Текст коментаря (для реакції .comment).
+    private(set) var commentText = ""
+    private var lastComment = 0.0
+
+    /// Інколи коментує дію: не частіше ніж раз на 8 с і не перебиваючи інших реакцій.
+    func comment(_ e: Phrases.Event, chance: Double = 0.55, force: Bool = false) {
+        let now = Date().timeIntervalSinceReferenceDate
+        guard power == .on, reaction == nil || force else { return }
+        guard force || (now - lastComment > 8 && Double.random(in: 0..<1) < chance) else { return }
+        lastComment = now
+        commentText = Phrases.line(for: e)
+        react(.comment)
+    }
+
+    /// Текст бульбашки, що зараз видно (запуск/вимкнення, коментар або реакція).
+    func bubbleText() -> String? {
+        if case .on = power {} else { return powerText }
+        if reaction == .comment { return commentText }
+        return reaction?.bubbleText
+    }
+
     func react(_ options: [Reaction]) {
         guard let r = options.randomElement() else { return }
         reactionID += 1
@@ -225,6 +250,7 @@ final class FaceModel: ObservableObject {
     }
 
     func boot() {
+        powerText = Phrases.greeting()
         power = .booting(start: Date().timeIntervalSinceReferenceDate)
         DispatchQueue.main.asyncAfter(deadline: .now() + PowerPose.bootDuration) { [weak self] in
             if self?.isBooting == true { self?.power = .on }
@@ -234,6 +260,7 @@ final class FaceModel: ObservableObject {
     /// Програє вимкнення й викликає done, коли екран згас.
     func shutdown(_ done: @escaping () -> Void) {
         reaction = nil
+        powerText = Phrases.farewells.randomElement()!
         power = .shuttingDown(start: Date().timeIntervalSinceReferenceDate)
         DispatchQueue.main.asyncAfter(deadline: .now() + PowerPose.shutdownDuration, execute: done)
     }

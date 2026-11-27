@@ -74,7 +74,12 @@ final class AppPlayer: ObservableObject {
     @Published private(set) var duration: Double = 0
     @Published var volume: Double = 0.8 { didSet { applyVolume(); UserDefaults.standard.set(volume, forKey: "volume") } }
     /// Розумна гучність: плавно підсилює кульмінації.
-    @Published var smartVolume = true { didSet { applyVolume(); UserDefaults.standard.set(smartVolume, forKey: "smartVolume") } }
+    @Published var smartVolume = true {
+        didSet {
+            applyVolume(); UserDefaults.standard.set(smartVolume, forKey: "smartVolume")
+            if smartVolume && !oldValue && state != .disconnected { onEvent?(.smartVolumeOn) }
+        }
+    }
     /// Кульмінації поточного треку (коли трек уже на диску й проаналізований).
     @Published private(set) var climax: ClimaxMap?
     /// 0…1 — наскільки зараз підсилено (для робота й інтерфейсу).
@@ -90,7 +95,10 @@ final class AppPlayer: ObservableObject {
 
     enum Repeat: String { case off, all, one }
     @Published var shuffle = UserDefaults.standard.bool(forKey: "shuffle") {
-        didSet { UserDefaults.standard.set(shuffle, forKey: "shuffle"); reorder() }
+        didSet {
+            UserDefaults.standard.set(shuffle, forKey: "shuffle"); reorder()
+            if shuffle != oldValue { onEvent?(shuffle ? .shuffleOn : .shuffleOff) }
+        }
     }
     @Published var repeatMode = Repeat(rawValue: UserDefaults.standard.string(forKey: "repeat") ?? "") ?? .all {
         didSet { UserDefaults.standard.set(repeatMode.rawValue, forKey: "repeat"); prefetchNext() }
@@ -100,6 +108,8 @@ final class AppPlayer: ObservableObject {
 
     /// Почали грати в Budby (щоб поставити браузер на паузу й показати вкладку «Budby»).
     var onStartedPlaying: (() -> Void)?
+    /// Подія для коментаря робота (лайк, пропуск, перемішування…).
+    var onEvent: ((Phrases.Event) -> Void)?
     /// Змінилось підсилення кульмінації 0…1 (робот «збуджується»).
     var onBoost: ((Double) -> Void)?
     /// Змінився трек (для настрою й реакцій).
@@ -163,6 +173,7 @@ final class AppPlayer: ObservableObject {
                 select(list.first { $0.id == last } ?? list[0])
                 indexLibrary(list)
                 runSmartDownload()
+                onEvent?(.connected)
             } catch {
                 // нема інтернету — бібліотека з диска
                 if let cached = store.loadPlaylists(), !cached.isEmpty {
@@ -203,6 +214,7 @@ final class AppPlayer: ObservableObject {
         guard t.file == nil, state == .ready else { return }   // свої файли й без YouTube Music — не лайкаємо
         let on = !liked.contains(t.id)
         if on { liked.insert(t.id) } else { liked.remove(t.id) }
+        onEvent?(on ? .like : .unlike)
         Task {
             do {
                 if on { try await YTMusicAPI.like(t.id) } else { try await YTMusicAPI.unlike(t.id) }
@@ -276,6 +288,9 @@ final class AppPlayer: ObservableObject {
             $0.title.localizedStandardContains(q) || ($0.artist?.localizedStandardContains(q) ?? false)
         }.prefix(40))
     }
+
+    /// Почали шукати — робот інколи підхоплює.
+    func noteSearch() { onEvent?(.search) }
 
     func searchOnline(_ q: String) {
         let q = q.trimmingCharacters(in: .whitespaces)
@@ -399,6 +414,7 @@ final class AppPlayer: ObservableObject {
 
     func cycleRepeat() {
         repeatMode = switch repeatMode { case .off: .all; case .all: .one; case .one: .off }
+        if repeatMode == .one { onEvent?(.repeatOne) } else if repeatMode == .all { onEvent?(.repeatAll) }
     }
 
     /// Індекс наступного треку з урахуванням повтору; nil — черга скінчилась.
@@ -419,6 +435,7 @@ final class AppPlayer: ObservableObject {
 
     /// auto — трек дограв сам (тоді «повтор одного» грає його знову).
     func next(auto: Bool = false) {
+        if !auto, duration > 0, position < 25 { onEvent?(.quickSkip) }   // пропустив на самому початку
         guard let n = nextIndex(auto: auto) else {
             // черга скінчилась без повтору — зупиняємось на початку останнього треку
             player.pause(); seek(0)
@@ -689,6 +706,7 @@ final class AppPlayer: ObservableObject {
         let on = !offline.contains(p.id)
         guard on else { removeOffline(p.id, deleteFiles: false); return }
         offline.insert(p.id)
+        onEvent?(.offline)
         Task { await store.setOffline(p.id, on); refreshStorage() }
         if on {
             if selectedPlaylist?.id == p.id { downloadAll(p, tracks) }

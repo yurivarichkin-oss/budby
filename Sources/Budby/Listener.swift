@@ -37,6 +37,11 @@ final class Listener {
                 if let np = self.face.nowPlaying, np.isPlaying, np.canControl { self.face.control(.toggle) }
             }
             player.onTrackChange = { [weak self] t in self?.appTrackChanged(t) }
+            player.onEvent = { [weak self] e in
+                // лайк, перемішування, налаштування — частіше; пропуски й пошук — рідше
+                let chance: Double = switch e { case .quickSkip, .search: 0.35; case .like, .connected: 0.7; default: 0.55 }
+                self?.face.comment(e, chance: chance)
+            }
             player.onBoost = { [weak self] b in self?.face.climax = b }
         }
     }

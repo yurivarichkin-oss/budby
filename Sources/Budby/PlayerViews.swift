@@ -307,6 +307,7 @@ struct AppPlayerView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .onSubmit { player.searchOnline(query) }   // Enter — шукати всюди
+                    .onChange(of: query) { old, new in if old.isEmpty && !new.isEmpty { player.noteSearch() } }
                     .task(id: query) {
                         // бібліотека майже нічого не знайшла — через мить шукаємо в YouTube Music
                         guard searching else { player.clearOnline(); return }
@@ -591,6 +592,13 @@ struct VolumeBar: View {
     @State private var external: Double = 50
     @State private var dragging = false
     @State private var lastSent = Date.distantPast
+    @State private var startValue = 0.0
+
+    /// Різко зробив голосніше/тихіше — робот інколи коментує.
+    private func noteChange(from a: Double, to b: Double, scale: Double) {
+        let d = (b - a) / scale
+        if d > 0.25 { face.comment(.louder) } else if d < -0.25 { face.comment(.quieter) }
+    }
 
     private var externalTrack: NowPlayingTrack? {
         guard face.playerTab != .app, let np = face.nowPlaying, np.canControl, np.volume != nil else { return nil }
@@ -599,7 +607,9 @@ struct VolumeBar: View {
 
     var body: some View {
         if face.playerTab == .app {
-            row(Binding(get: { player.volume }, set: { player.volume = $0 }), range: 0...1) {
+            row(Binding(get: { player.volume }, set: { player.volume = $0 }), range: 0...1, editing: { e in
+                if e { startValue = player.volume } else { noteChange(from: startValue, to: player.volume, scale: 1) }
+            }) {
                 // ✨ розумна гучність — поруч із повзунком Budby
                 ZStack {
                     Circle().fill(Color.white.opacity(0.001))
@@ -616,7 +626,10 @@ struct VolumeBar: View {
         } else if let np = externalTrack {
             row($external, range: 0...100, editing: { e in
                 dragging = e
-                if !e { face.control(.volume(Int(external))) }
+                if e { startValue = external } else {
+                    face.control(.volume(Int(external)))
+                    noteChange(from: startValue, to: external, scale: 100)
+                }
             }) { EmptyView() }
             .onAppear { if let v = np.volume { external = Double(v) } }
             .onChange(of: np.volume) { _, v in if let v, !dragging { external = Double(v) } }

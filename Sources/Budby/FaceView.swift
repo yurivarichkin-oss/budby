@@ -171,23 +171,22 @@ struct FaceView: View {
         .offset(x: groove * g.dx * (compact ? 0.8 : W * 0.025) + pose.dx * W,
                 y: nod * (compact ? 0.9 : H * 0.035) + groove * g.depth * (compact ? 0.4 : H * 0.015)
                     + (pose.dy + pp.dy) * (compact ? H * 0.5 : H))
-        .overlay(alignment: .topTrailing) {
-            if !compact, pp.bubble > 0.01 {
-                Text(face.isBooting ? "привіт!" : "бувай!")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .glassEffect(.regular, in: .capsule)
-                    .scaleEffect(0.6 + 0.4 * pp.bubble)
-                    .opacity(pp.bubble)
-                    .offset(x: W * 0.12, y: -H * 0.32)
-            } else if !compact, let text = face.reaction?.bubbleText, pose.bubble > 0.01 {
+        .overlay(alignment: .top) {
+            // бульбашка — завжди в межах панелі (над правим оком, не вище за край), контрастна на будь-якому фоні
+            let alpha = pp.bubble > 0.01 ? pp.bubble : pose.bubble
+            if !compact, alpha > 0.01, let text = face.bubbleText() {
                 Text(text)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .glassEffect(.regular, in: .capsule)
-                    .scaleEffect(0.6 + 0.4 * pose.bubble)
-                    .opacity(pose.bubble)
-                    .offset(x: W * 0.12, y: -H * 0.32)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .frame(maxWidth: 160)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 11).padding(.vertical, 6)
+                    .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+                    .scaleEffect(0.6 + 0.4 * alpha)
+                    .opacity(alpha)
+                    .offset(x: W * 0.2, y: -H * 0.12)
             }
         }
     }
