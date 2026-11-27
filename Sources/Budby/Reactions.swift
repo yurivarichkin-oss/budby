@@ -11,6 +11,7 @@ struct Pose {
     var droop: Double = 0
     var lookX: Double = 0, lookY: Double = 0
     var mute: Double = 0      // 0…1 — наскільки приглушити кивання під музику
+    var peek: Double = 0      // 0…1 — ліве око розплющується саме (підглядає крізь сон)
     var bubble: Double = 0    // 0…1 — видимість бульбашки
 
     static func lerp(_ a: Pose, _ b: Pose, _ k: Double) -> Pose {
@@ -18,7 +19,7 @@ struct Pose {
         return Pose(dy: l(a.dy, b.dy), dx: l(a.dx, b.dx), tilt: l(a.tilt, b.tilt), scale: l(a.scale, b.scale),
                     lid: l(a.lid, b.lid), smile: l(a.smile, b.smile), droop: l(a.droop, b.droop),
                     lookX: l(a.lookX, b.lookX), lookY: l(a.lookY, b.lookY), mute: l(a.mute, b.mute),
-                    bubble: l(a.bubble, b.bubble))
+                    peek: l(a.peek, b.peek), bubble: l(a.bubble, b.bubble))
     }
 }
 
@@ -33,6 +34,8 @@ enum Reaction: CaseIterable {
     case thinking, gotIt, oops
     // курсор шалено метається через край панелі — «ти в нормі?»
     case areYouOk
+    // спав, а тут курсор: прокинувся / лише підглянув одним оком
+    case wakeUp, peek
 
     static let newTrack: [Reaction] = [.whoa, .whoa, .curious, .hmm, .yes]
     static let paused: [Reaction] = [.huh, .freeze, .aww]
@@ -53,6 +56,8 @@ enum Reaction: CaseIterable {
         case .gotIt: "тримай!"
         case .oops: "не вийшло…"
         case .areYouOk: "ти в нормі?"
+        case .wakeUp: "а? що?"
+        case .peek: "ще хвилинку…"
         }
     }
 
@@ -173,6 +178,25 @@ enum Reaction: CaseIterable {
                 (1.96, Pose(tilt: 9, scale: 1.16, droop: 0.35, mute: 1, bubble: 1)),
                 (2.6, Pose(tilt: 6, scale: 1.08, droop: 0.2, mute: 0.8, bubble: 0.3)),
                 (3.0, Pose()),
+            ]
+        case .wakeUp:   // повільно розплющується, кліпає, потягується
+            return [
+                (0, Pose(dy: 0.04, lid: 0.8, mute: 1)),
+                (0.6, Pose(dy: 0.03, lid: 0.55, mute: 1)),
+                (1.2, Pose(tilt: -6, lid: 0.1, mute: 1, bubble: 1)),
+                (1.32, Pose(tilt: -6, lid: 0.95, mute: 1, bubble: 1)),
+                (1.45, Pose(tilt: -6, mute: 1, bubble: 1)),
+                (1.9, Pose(dy: -0.04, tilt: 10, scale: 1.08, mute: 1, bubble: 1)),   // потягується
+                (2.5, Pose(dy: -0.02, tilt: -4, scale: 1.04, mute: 1, bubble: 0.6)),
+                (3.0, Pose()),
+            ]
+        case .peek:   // одне око ледь розплющилось, покосилось на курсор — і знову спить
+            return [
+                (0, Pose(mute: 1)),
+                (0.5, Pose(lookX: 0.5, mute: 1, peek: 0.7)),
+                (1.6, Pose(lookX: 0.6, mute: 1, peek: 0.75, bubble: 1)),
+                (2.2, Pose(lookX: 0.3, mute: 1, peek: 0.2, bubble: 1)),
+                (2.8, Pose(mute: 1, bubble: 0)),
             ]
         case .letsGo:   // «давай!» — два швидкі рішучі кивки
             return [

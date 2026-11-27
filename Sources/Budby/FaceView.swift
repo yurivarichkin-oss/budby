@@ -137,7 +137,8 @@ struct FaceView: View {
 
             HStack(spacing: gap) {
                 // підозра: обидва ока мружаться, а одне — сильніше
-                eye(outerIsLeft: true, st: st, pose: pose, power: pp, extraLid: groove * g.lid + sus * 0.55)
+                // pose.peek — ліве око підглядає крізь сон
+                eye(outerIsLeft: true, st: st, pose: pose, power: pp, extraLid: groove * g.lid + sus * 0.55 - pose.peek * 0.75)
                     .scaleEffect(x: 1, y: 0.05 + 0.95 * pp.leftOpen)
                 eye(outerIsLeft: false, st: st, pose: pose, power: pp, extraLid: groove * g.lid + sus * 0.3)
                     .scaleEffect(x: 1, y: 0.05 + 0.95 * pp.rightOpen)
@@ -195,7 +196,7 @@ struct FaceView: View {
         let live = 1 - power.mute
         return EyeShape(smile: min(1, st.smile * live + pose.smile + power.smile),
                         droop: min(1, st.droop * live + pose.droop),
-                        lid: min(0.95, (st.lid + extraLid) * live + pose.lid + power.lid),
+                        lid: max(0, min(0.95, (st.lid + extraLid) * live + pose.lid + power.lid)),
                         outerIsLeft: outerIsLeft)
     }
 

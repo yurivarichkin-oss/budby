@@ -145,7 +145,9 @@ final class Listener {
                 playingSince = nil
                 reactIfFree(Reaction.paused, now: now)
             }
-            if quiet > 40 { face.setMood(.sleepy) } else if quiet > 2.5 { face.setMood(.idle) }
+            // засинає після 40 с тиші — якщо його щойно не розбудили й курсор не поруч
+            let awake = Date().timeIntervalSinceReferenceDate < face.awakeUntil
+            if quiet > 40 && !awake { face.setMood(.sleepy) } else if quiet > 2.5 && face.mood != .sleepy { face.setMood(.idle) }
             if quiet > 2.5 { energy = 0.3 }
             return
         }

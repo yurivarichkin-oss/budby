@@ -125,6 +125,9 @@ final class FaceModel: ObservableObject {
     private var crossings: [Double] = []
     private var wasInside = false
     private var lastWorried = 0.0
+    /// До цього часу не засинати (прокинувся через курсор, або курсор поруч).
+    private(set) var awakeUntil = 0.0
+    private var lastWakeTry = 0.0
 
     /// Робот вільний: нічого не грає, нема сценок, запуску чи вимкнення.
     var isIdleForCursor: Bool {
@@ -134,6 +137,20 @@ final class FaceModel: ObservableObject {
     /// rel — курсор відносно центру обличчя (точки, y — вгору); nil — курсор поза панеллю.
     func cursorMoved(_ rel: CGPoint?) {
         let now = Date().timeIntervalSinceReferenceDate
+        // спить, а курсор зайшов на панель — інколи прокидається, інколи підглядає, інколи спить далі
+        if rel != nil, !wasInside, mood == .sleepy, reaction == nil, power == .on, now - lastWakeTry > 8 {
+            lastWakeTry = now
+            let r = Double.random(in: 0..<1)
+            if r < 0.5 {
+                awakeUntil = now + 45
+                setMood(.idle)
+                react(.wakeUp)
+            } else if r < 0.85 {
+                react(.peek)
+            }
+        }
+        // поки курсор поруч і робот не спить — не засинає
+        if rel != nil, mood != .sleepy { awakeUntil = max(awakeUntil, now + 20) }
         // курсор кілька разів швидко вилетів за край і повернувся — «ти в нормі?»
         if (rel != nil) != wasInside {
             wasInside = rel != nil
