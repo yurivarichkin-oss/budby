@@ -255,6 +255,8 @@ final class FaceModel: ObservableObject {
     var genreKind: GenreKind = .other
     /// 0…1 — триває кульмінація (розумна гучність підсилює): робот збуджується.
     var climax: Double = 0
+    /// Яка сцена на кульмінації: обирається, коли підсилення починається, і тримається до кінця.
+    var climaxStyle: ClimaxStyle = .fire
     /// Останній сильний удар у треку (час) і його сила — короткий «поштовх» голови.
     var punchTime: Double = 0
     var punch: Double = 0
