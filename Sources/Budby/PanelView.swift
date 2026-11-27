@@ -38,6 +38,7 @@ struct PanelView: View {
     /// Хмаринки думок із настроями (10 с після того, як робот увімкнув добірку).
     @State private var cloudsVisible = false
     @State private var cloudsToken = 0
+    @State private var cloudsSlowFade = true
     var onQuit: () -> Void
     @State private var showExtras = false
 
@@ -64,7 +65,9 @@ struct PanelView: View {
                     .onTapGesture { if ex { suggest() } }
                     .help("Тицни — підберу музику під твій смак")
                     .overlay {
-                        if ex { ThoughtClouds(visible: cloudsVisible) { pickMood($0) } }
+                        if ex {
+                            ThoughtClouds(visible: cloudsVisible, seed: cloudsToken, slowFade: cloudsSlowFade) { pickMood($0) }
+                        }
                     }
                     .padding(.top, ex ? 30 : 0)
 
@@ -129,20 +132,21 @@ struct PanelView: View {
 
     /// Хмаринки з'являються на 10 с; якщо нічого не обрали — дуже плавно розчиняються.
     private func showClouds() {
-        cloudsToken += 1
+        cloudsToken += 1   // новий показ — нова розкладка
         let token = cloudsToken
+        cloudsSlowFade = true
         cloudsVisible = true
         Task {
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: .seconds(12))
             guard cloudsToken == token else { return }
-            withAnimation(.easeInOut(duration: 2.8)) { cloudsVisible = false }
+            cloudsVisible = false   // кожна хмаринка розчиняється сама, повільно й не одночасно
         }
     }
 
     /// Обрали настрій — робот перебудовує добірку під нього.
     private func pickMood(_ m: MixMood) {
-        cloudsToken += 1
-        withAnimation(.easeOut(duration: 0.3)) { cloudsVisible = false }
+        cloudsSlowFade = false
+        cloudsVisible = false   // розкладка лишається тією ж — хмаринки зникають на своїх місцях
         face.react(.thinking)
         Task {
             let ok = await player.makeMix(mood: m)

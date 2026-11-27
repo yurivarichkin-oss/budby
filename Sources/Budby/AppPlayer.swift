@@ -105,7 +105,12 @@ final class AppPlayer: ObservableObject {
     /// Змінився трек (для настрою й реакцій).
     var onTrackChange: ((LibraryTrack?) -> Void)?
 
-    private let player = AVPlayer()
+    /// Поточний плеєр. Під час кросфейду новий трек грає в новому плеєрі, а старий плавно стихає й зникає.
+    private var player = AVPlayer()
+    /// Плеєр, що стихає (кросфейд), і прогрес переходу.
+    private var fading: (player: AVPlayer, from: Float)?
+    private var fadeStart: Date?
+    private static let fadeDuration = 4.0
     private var urlCache: [String: (url: URL, at: Date)] = [:]
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -123,18 +128,7 @@ final class AppPlayer: ObservableObject {
         volumeTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.applyVolume() }
         }
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
-                                                      queue: .main) { [weak self] t in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.position = t.seconds.isFinite ? t.seconds : 0
-                if let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 { self.duration = d }
-            }
-        }
-        statusObs = player.publisher(for: \.timeControlStatus).receive(on: RunLoop.main).sink { [weak self] s in
-            self?.isPlaying = s == .playing
-            self?.buffering = s == .waitingToPlayAtSpecifiedRate
-        }
+        observe(player)
         if UserDefaults.standard.bool(forKey: "connected") { connect() }
         // розумне завантаження оновлюється раз на 2 години
         smartTimer = Timer.scheduledTimer(withTimeInterval: 7200, repeats: true) { [weak self] _ in
@@ -237,7 +231,8 @@ final class AppPlayer: ObservableObject {
         await store.saveTracks(mix, playlist: Self.mixPlaylist.id)
         if !playlists.contains(Self.mixPlaylist) { playlists.insert(Self.mixPlaylist, at: min(1, playlists.count)) }
         select(Self.mixPlaylist)
-        play(mix[0], in: mix)
+        // нова добірка під настрій — майже безшовно, кросфейдом із того, що грало
+        play(mix[0], in: mix, crossfade: mood != nil)
         return true
     }
 
@@ -375,7 +370,8 @@ final class AppPlayer: ObservableObject {
 
     // MARK: - Відтворення
 
-    func play(_ t: LibraryTrack, in list: [LibraryTrack]) {
+    func play(_ t: LibraryTrack, in list: [LibraryTrack], crossfade: Bool = false) {
+        pendingCrossfade = crossfade && isPlaying
         baseQueue = list
         if shuffle {
             // обраний трек — першим, решта — у випадковому порядку
@@ -451,6 +447,8 @@ final class AppPlayer: ObservableObject {
     }
 
     private var lastStarted: LibraryTrack?
+    /// Наступний старт — кросфейдом (попередній трек грає, поки готується новий).
+    private var pendingCrossfade = false
 
     private func startCurrent() {
         // скільки дослухали попередній — для «що тобі подобається»
@@ -468,7 +466,9 @@ final class AppPlayer: ObservableObject {
         }
         guard let t = current else { return }
         lastStarted = t
-        player.pause()
+        let fade = pendingCrossfade
+        pendingCrossfade = false
+        if !fade { player.pause() }   // при кросфейді старий трек грає, доки готується новий
         position = 0
         duration = t.duration
         buffering = true
@@ -492,8 +492,10 @@ final class AppPlayer: ObservableObject {
                 endObserver = NotificationCenter.default.addObserver(
                     forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
                 ) { [weak self] _ in MainActor.assumeIsolated { self?.next(auto: true) } }
-                player.replaceCurrentItem(with: item)
-                player.play()
+                if fade { crossfade(to: item) } else {
+                    player.replaceCurrentItem(with: item)
+                    player.play()
+                }
                 onStartedPlaying?()
                 if let local { await trackReady(t.id, local) }
                 prefetchNext()
@@ -539,6 +541,36 @@ final class AppPlayer: ObservableObject {
         downloaded = Set(files.filter { $0.hasSuffix(".m4a") }.map { String($0.dropLast(4)) })
     }
 
+    /// Стежимо за позицією й станом саме цього плеєра (після кросфейду — за новим).
+    private func observe(_ p: AVPlayer) {
+        if let o = timeObserver { (o as? (AVPlayer, Any)).map { $0.0.removeTimeObserver($0.1) } }
+        let token = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, self.player === p else { return }
+                self.position = t.seconds.isFinite ? t.seconds : 0
+                if let d = p.currentItem?.duration.seconds, d.isFinite, d > 0 { self.duration = d }
+            }
+        }
+        timeObserver = (p, token)
+        statusObs = p.publisher(for: \.timeControlStatus).receive(on: RunLoop.main).sink { [weak self] s in
+            self?.isPlaying = s == .playing
+            self?.buffering = s == .waitingToPlayAtSpecifiedRate
+        }
+    }
+
+    /// Кросфейд: новий трек стартує в новому плеєрі з нуля гучності, старий плавно стихає (~4 с).
+    private func crossfade(to item: AVPlayerItem) {
+        let old = player
+        fading?.player.pause()
+        fading = (old, old.volume)
+        fadeStart = Date()
+        let fresh = AVPlayer(playerItem: item)
+        fresh.volume = 0
+        player = fresh
+        observe(fresh)
+        fresh.play()
+    }
+
     // MARK: - Гучність
 
     private func applyVolume() {
@@ -546,7 +578,15 @@ final class AppPlayer: ObservableObject {
         if smartVolume, let c = climax { gainDb = c.boostDb(at: position(now: true)) }
         // запас: базова гучність трохи нижча, щоб на піку кульмінації не перевищити повну
         let headroom = smartVolume ? -ClimaxAnalyzer.maxBoostDb : 0
-        player.volume = Float(volume * pow(10, (headroom + gainDb) / 20))
+        var target = Float(volume * pow(10, (headroom + gainDb) / 20))
+        // кросфейд за «рівною потужністю» (sin/cos): гучність не провалюється посередині
+        if let start = fadeStart, let f = fading {
+            let k = min(1, Date().timeIntervalSince(start) / Self.fadeDuration)
+            target *= Float(sin(k * .pi / 2))
+            f.player.volume = f.from * Float(cos(k * .pi / 2))
+            if k >= 1 { f.player.pause(); f.player.replaceCurrentItem(with: nil); fading = nil; fadeStart = nil }
+        }
+        player.volume = target
         let b = gainDb / ClimaxAnalyzer.maxBoostDb
         if abs(b - boost) > 0.02 || (b == 0 && boost != 0) { boost = b; onBoost?(b) }
     }
