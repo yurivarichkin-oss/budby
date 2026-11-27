@@ -164,7 +164,8 @@ enum Keychain {
 /// Бібліотека й пошук Spotify; відтворення — у застосунку Spotify (Budby ним керує).
 @MainActor
 final class SpotifyLibrary: ObservableObject {
-    enum State: Equatable { case needsClientID, disconnected, connecting, ready, failed(String) }
+    /// remote — «пульт» без входу (Web API Spotify відкритий лише розробникам із Premium).
+    enum State: Equatable { case remote, needsClientID, disconnected, connecting, ready, failed(String) }
 
     @Published private(set) var state: State = .disconnected
     @Published private(set) var playlists: [LibraryPlaylist] = []
@@ -179,11 +180,40 @@ final class SpotifyLibrary: ObservableObject {
     static let likedID = "liked"
 
     init() {
-        state = auth.clientID == nil ? .needsClientID : .disconnected
+        state = .remote
         if auth.isLoggedIn { Task { await load() } }
     }
 
     var isConnected: Bool { state == .ready }
+
+    /// «Підключити повністю» (Premium): налаштування Client ID або одразу вхід.
+    func startFullSetup() {
+        state = (auth.clientID ?? "").isEmpty ? .needsClientID : .disconnected
+    }
+
+    func backToRemote() { state = .remote }
+
+    nonisolated static var isInstalled: Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client") != nil
+    }
+
+    nonisolated static var isRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.spotify.client").isEmpty
+    }
+
+    /// Пошук без Web API: відкриває пошук із запитом у самому застосунку Spotify.
+    func openSearch(_ q: String) {
+        let q = q.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty, let enc = q.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let url = URL(string: "spotify:search:\(enc)") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    func openApp() {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client") {
+            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
+    }
 
     func setClientID(_ id: String) {
         auth.clientID = id.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -205,7 +235,7 @@ final class SpotifyLibrary: ObservableObject {
     func disconnect() {
         auth.logout()
         playlists = []; tracks = []; library = [:]
-        state = auth.clientID == nil ? .needsClientID : .disconnected
+        state = .remote
     }
 
     private func load() async {

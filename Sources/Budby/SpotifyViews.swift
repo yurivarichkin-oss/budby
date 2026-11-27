@@ -11,6 +11,7 @@ struct SpotifyView: View {
 
     var body: some View {
         switch lib.state {
+        case .remote: remote
         case .needsClientID: setup
         case .disconnected:
             message("Spotify", "Під'єднай Spotify — побачиш свої плейлисти й зможеш шукати по всьому Spotify. Грає застосунок Spotify, а Budby ним керує.") {
@@ -22,7 +23,7 @@ struct SpotifyView: View {
             message("Щось пішло не так", msg) {
                 HStack {
                     Button("Спробувати знову") { lib.connect() }.buttonStyle(.glass)
-                    Button("Змінити Client ID") { lib.disconnect(); lib.setClientID(""); UserDefaults.standard.removeObject(forKey: "spotifyClientID") }
+                    Button("Назад до пульта") { lib.backToRemote() }
                         .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
@@ -34,12 +35,62 @@ struct SpotifyView: View {
         }
     }
 
-    // MARK: - Налаштування (один раз)
+    // MARK: - Пульт (без входу)
+
+    @ViewBuilder private var remote: some View {
+        VStack(spacing: 10) {
+            if !SpotifyLibrary.isInstalled {
+                message("Spotify не встановлений", "Встанови застосунок Spotify — і Budby зможе ним керувати.") {
+                    Button("Завантажити Spotify") { NSWorkspace.shared.open(URL(string: "https://www.spotify.com/download/mac/")!) }
+                        .buttonStyle(.glass)
+                }
+            } else if face.nowPlaying?.appPlayer == "Spotify" {
+                ExternalPlayerView(face: face)
+            } else {
+                message("Spotify", SpotifyLibrary.isRunning
+                        ? "Увімкни музику в Spotify — тут з'явиться пульт: трек, обкладинка, керування й гучність."
+                        : "Spotify не запущений.") {
+                    if !SpotifyLibrary.isRunning {
+                        Button("Відкрити Spotify") { lib.openApp() }.buttonStyle(.glass)
+                    }
+                }
+            }
+            if SpotifyLibrary.isInstalled {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+                    TextField("Шукати в Spotify", text: $query)
+                        .textFieldStyle(.plain).font(.system(size: 12))
+                        .onSubmit { lib.openSearch(query) }
+                    if !query.isEmpty {
+                        Button { lib.openSearch(query) } label: {
+                            Image(systemName: "arrow.up.right.circle.fill").font(.system(size: 13)).foregroundStyle(mint)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Відкрити пошук у Spotify")
+                    }
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .glassEffect(.regular, in: .capsule)
+                Text("Пошук відкриється в застосунку Spotify")
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+            }
+            Button("Є Spotify Premium? Підключити повністю") { lib.startFullSetup() }
+                .buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
+                .padding(.top, 2)
+        }
+    }
+
+    // MARK: - Повне підключення (потрібен Premium)
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Підключення Spotify").font(.system(size: 15, weight: .semibold, design: .rounded))
-            Text("Spotify дозволяє стороннім програмам вхід лише через власний «застосунок розробника». Це безкоштовно й один раз:")
+            HStack {
+                Text("Повне підключення Spotify").font(.system(size: 15, weight: .semibold, design: .rounded))
+                Spacer()
+                Button { lib.backToRemote() } label: { Image(systemName: "xmark").font(.system(size: 11)) }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+            Text("Плейлисти й пошук усередині Budby працюють через Web API Spotify. Spotify відкриває його лише розробникам із **Premium**. Один раз:")
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
                 step(1, "Відкрий developer.spotify.com → Dashboard → Create app")
@@ -209,7 +260,7 @@ struct OnboardingView: View {
                    connected: player.state == .ready, busy: player.state == .connecting) {
                 player.connect()
             }
-            choice("Spotify", "твої плейлисти й пошук · грає застосунок Spotify, Budby ним керує",
+            choice("Spotify", "пульт для застосунку Spotify: трек, керування, гучність · робот реагує на музику",
                    connected: spotify.isConnected, busy: spotify.state == .connecting) {
                 face.playerTab = .spotify
                 done()
