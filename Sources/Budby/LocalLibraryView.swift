@@ -61,28 +61,6 @@ struct LocalLibraryView: View {
                 }
                 Spacer(minLength: 0)
             }
-            if player.duration > 0 {
-                let pos = seeking ? seekValue : player.position
-                Slider(value: Binding(get: { pos }, set: { seekValue = $0 }), in: 0...max(player.duration, 1)) { editing in
-                    if editing { seekValue = pos; seeking = true } else { player.seek(seekValue); seeking = false }
-                }
-                .controlSize(.mini)
-            }
-            HStack(spacing: 22) {
-                icon("shuffle", 12, on: player.shuffle) { player.shuffle.toggle() }
-                icon("backward.fill", 16) { player.previous() }
-                ZStack {
-                    Circle().fill(Color.white.opacity(0.001))
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .frame(width: 48, height: 48)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .contentShape(Circle())
-                .onTapGesture { player.toggle() }
-                icon("forward.fill", 16) { player.next() }
-                icon(player.repeatMode == .one ? "repeat.1" : "repeat", 12, on: player.repeatMode != .off) { player.cycleRepeat() }
-            }
         }
     }
 
@@ -137,7 +115,7 @@ struct LocalLibraryView: View {
                     }
                 }
             }
-            .frame(height: player.current == nil ? 260 : 120)
+            .frame(height: player.current == nil ? 230 : 150)
         }
     }
 

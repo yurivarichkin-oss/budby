@@ -42,8 +42,6 @@ struct ExternalPlayerView: View {
         if let np = face.nowPlaying {
             VStack(spacing: 12) {
                 header(np)
-                progress(np)
-                controls(np)
             }
         } else {
             VStack(spacing: 6) {
@@ -221,34 +219,6 @@ struct AppPlayerView: View {
                 if player.buffering { ProgressView().controlSize(.small) }
                 heart(t, size: 15)
             }
-            if player.duration > 0 {
-                let pos = seeking ? seekValue : player.position
-                VStack(spacing: 2) {
-                    Slider(value: Binding(get: { pos }, set: { seekValue = $0 }), in: 0...max(player.duration, 1)) { editing in
-                        if editing { seekValue = pos; seeking = true } else { player.seek(seekValue); seeking = false }
-                    }
-                    .controlSize(.mini)
-                    .overlay(alignment: .bottom) { climaxMarks }
-                    HStack {
-                        Text(ExternalPlayerView.time(pos))
-                        Spacer()
-                        Text("-" + ExternalPlayerView.time(player.duration - pos))
-                    }
-                    .font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
-                }
-            }
-            HStack(spacing: 18) {
-                small("shuffle", on: player.shuffle,
-                      help: player.shuffle ? "Перемішування увімкнено" : "Перемішати") { player.shuffle.toggle() }
-                round("backward.fill", 17) { player.previous() }
-                round(player.isPlaying ? "pause.fill" : "play.fill", 22, big: true) { player.toggle() }
-                round("forward.fill", 17) { player.next() }
-                small(player.repeatMode == .one ? "repeat.1" : "repeat", on: player.repeatMode != .off,
-                      help: player.repeatMode == .off ? "Без повтору" : player.repeatMode == .all ? "Повтор плейлиста" : "Повтор треку") {
-                    player.cycleRepeat()
-                }
-            }
-
         }
     }
 
@@ -365,7 +335,7 @@ struct AppPlayerView: View {
                         }
                     }
                 }
-                .frame(height: player.current == nil ? 260 : 110)
+                .frame(height: player.current == nil ? 230 : 150)
                 .onChange(of: player.current?.id) { _, id in
                     if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }
@@ -669,5 +639,132 @@ struct VolumeBar: View {
             extra()
         }
         .padding(.horizontal, 24)
+    }
+}
+
+
+/// Блок відтворення внизу головного екрана (над гучністю): прогрес і кнопки для джерела відкритої вкладки.
+struct TransportBar: View {
+    @ObservedObject var face: FaceModel
+    @ObservedObject var player: AppPlayer
+    @State private var seekValue: Double = 0
+    @State private var seeking = false
+    private let mint = Color(red: 0.45, green: 0.95, blue: 0.9)
+
+    var body: some View {
+        Group {
+            if face.playerTab == .app {
+                if player.current != nil { appBlock }
+            } else if let np = face.nowPlaying {
+                externalBlock(np)
+            }
+        }
+        .padding(.horizontal, 24)
+    }
+
+    // MARK: Budby (YouTube Music / бібліотека)
+
+    private var appBlock: some View {
+        VStack(spacing: 6) {
+            if player.duration > 0 {
+                progress(position: seeking ? seekValue : player.position, duration: player.duration, canSeek: true) {
+                    player.seek($0)
+                }
+                .overlay(alignment: .top) { climaxMarks }
+            }
+            HStack(spacing: 18) {
+                icon("shuffle", 12, on: player.shuffle, help: player.shuffle ? "Перемішування увімкнено" : "Перемішати") {
+                    player.shuffle.toggle()
+                }
+                icon("backward.fill", 17) { player.previous() }
+                bigPlay(player.isPlaying) { player.toggle() }
+                icon("forward.fill", 17) { player.next() }
+                icon(player.repeatMode == .one ? "repeat.1" : "repeat", 12, on: player.repeatMode != .off,
+                     help: player.repeatMode == .off ? "Без повтору" : player.repeatMode == .all ? "Повтор плейлиста" : "Повтор треку") {
+                    player.cycleRepeat()
+                }
+            }
+        }
+    }
+
+    // MARK: Браузер / Spotify / Музика
+
+    private func externalBlock(_ np: NowPlayingTrack) -> some View {
+        VStack(spacing: 6) {
+            if np.duration > 0 {
+                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                    progress(position: seeking ? seekValue : np.livePosition(at: ctx.date), duration: np.duration,
+                             canSeek: np.canControl) { face.control(.seek($0)) }
+                }
+            }
+            HStack(spacing: 26) {
+                icon("backward.fill", 17) { face.control(.previous) }
+                bigPlay(np.isPlaying) { face.control(.toggle) }
+                icon("forward.fill", 17) { face.control(.next) }
+            }
+            .disabled(!np.canControl)
+            .opacity(np.canControl ? 1 : 0.4)
+        }
+    }
+
+    // MARK: Спільне
+
+    private func progress(position pos: Double, duration: Double, canSeek: Bool, seek: @escaping (Double) -> Void) -> some View {
+        VStack(spacing: 2) {
+            Slider(value: Binding(get: { pos }, set: { seekValue = $0 }), in: 0...max(duration, 1)) { editing in
+                if editing { seekValue = pos; seeking = true } else { seek(seekValue); seeking = false }
+            }
+            .controlSize(.mini)
+            .disabled(!canSeek)
+            HStack {
+                Text(ExternalPlayerView.time(pos))
+                Spacer()
+                Text("-" + ExternalPlayerView.time(duration - pos))
+            }
+            .font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
+        }
+    }
+
+    /// Кульмінації на прогрес-барі — світні відрізки.
+    @ViewBuilder private var climaxMarks: some View {
+        if player.smartVolume, let c = player.climax, c.duration > 0 {
+            GeometryReader { geo in
+                ForEach(Array(c.segments.enumerated()), id: \.offset) { _, seg in
+                    let x0 = seg.start / c.duration * geo.size.width, x1 = seg.end / c.duration * geo.size.width
+                    Capsule()
+                        .fill(mint.opacity(0.75))
+                        .shadow(color: mint, radius: 2)
+                        .frame(width: max(2, x1 - x0), height: 2)
+                        .offset(x: x0, y: 13)
+                }
+            }
+            .frame(height: 16)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func bigPlay(_ playing: Bool, action: @escaping () -> Void) -> some View {
+        ZStack {
+            Circle().fill(Color.white.opacity(0.001))
+            Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .frame(width: 50, height: 50)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .contentShape(Circle())
+        .onTapGesture(perform: action)
+    }
+
+    private func icon(_ s: String, _ size: CGFloat, on: Bool = false, help: String = "", action: @escaping () -> Void) -> some View {
+        ZStack {
+            Circle().fill(Color.white.opacity(0.001))
+            Image(systemName: s).font(.system(size: size, weight: .semibold))
+                .foregroundStyle(on ? mint : .primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .frame(width: 34, height: 34)
+        .contentShape(Circle())
+        .onTapGesture(perform: action)
+        .help(help)
     }
 }
