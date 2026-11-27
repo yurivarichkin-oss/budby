@@ -3,6 +3,8 @@ import SwiftUI
 /// Перемикач вкладок плеєра: музика з Budby / музика з браузера (чи Spotify/Музики).
 struct PlayerTabs: View {
     @ObservedObject var face: FaceModel
+    /// true — розтягнутися на весь ряд (коли вкладки стоять поруч із ⚙️ на місці міні-плеєра).
+    var fill = false
 
     var body: some View {
         // одна вкладка — перемикач не потрібен
@@ -15,7 +17,7 @@ struct PlayerTabs: View {
                 case .browser: Label(browserTitle, systemImage: browserTitle == "Spotify" ? "dot.radiowaves.right" : "globe")
                 }
             }
-            .frame(width: face.availableTabs.count == 2 ? 220 : 296)
+            .frame(maxWidth: fill ? .infinity : (face.availableTabs.count == 2 ? 220 : 296))
         }
     }
 

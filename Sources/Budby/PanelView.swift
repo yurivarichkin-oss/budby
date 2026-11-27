@@ -35,6 +35,7 @@ struct PanelView: View {
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("mixUsed") private var mixUsed = false
     @State private var showSettings = false
+    @Namespace private var tabsNS
     /// Хмаринки думок із настроями (10 с після того, як робот увімкнув добірку).
     @State private var cloudsVisible = false
     @State private var cloudsToken = 0
@@ -187,16 +188,20 @@ struct PanelView: View {
 
             if !showSettings { Spacer(minLength: 0) }   // у налаштуваннях місце займає їхній скрол
 
-            // вкладки — внизу, прямо над міні-плеєром (з'являється — піднімає їх над собою)
-            if onboarded && !showSettings {
+            let showMini = showSettings || !onboarded || !MiniPlayer.mainPlayerVisible(face, player)
+            let tabsShown = onboarded && !showSettings
+            // є міні-плеєр — вкладки стоять над ним; нема — з'їжджають на його місце, поруч із ⚙️
+            if tabsShown && showMini {
                 PlayerTabs(face: face)
+                    .matchedGeometryEffect(id: "tabs", in: tabsNS)
                     .padding(.bottom, -6)
-                    .transition(.opacity)
             }
 
-            let showMini = showSettings || !onboarded || !MiniPlayer.mainPlayerVisible(face, player)
             HStack(spacing: 10) {
-                if showMini {
+                if tabsShown && !showMini && face.availableTabs.count > 1 {
+                    PlayerTabs(face: face, fill: true)
+                        .matchedGeometryEffect(id: "tabs", in: tabsNS)
+                } else if showMini {
                     MiniPlayer(face: face, player: player) { tab in
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
                             showSettings = false
