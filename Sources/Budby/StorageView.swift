@@ -12,32 +12,15 @@ struct SettingsView: View {
     enum Tab: String, CaseIterable { case accounts = "Облікові записи", storage = "Сховище", playback = "Відтворення" }
     @State private var tab: Tab = .accounts
     @State private var managing = false
-    @Namespace private var ns
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("Налаштування", systemImage: "gearshape").font(.system(size: 15, weight: .semibold, design: .rounded))
                 Spacer()
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                CloseButton(action: close)
             }
-            HStack(spacing: 2) {
-                ForEach(Tab.allCases, id: \.self) { t in
-                    let on = tab == t
-                    Button {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { tab = t; managing = false }
-                    } label: {
-                        Text(t.rawValue).font(.system(size: 11, weight: on ? .semibold : .regular)).lineLimit(1)
-                            .frame(maxWidth: .infinity).padding(.vertical, 6)
-                            .background { if on { Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "st", in: ns) } }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(3)
-            .glassEffect(.regular, in: .capsule)
+            PillPicker(Tab.allCases, selection: $tab, height: 28) { Text($0.rawValue) }
+                .onChange(of: tab) { managing = false }
 
             ScrollView {
                 Group {
@@ -65,26 +48,13 @@ private func sectionTitle(_ t: String, _ sub: String? = nil) -> some View {
     }
 }
 
-/// Сегментований вибір із готових варіантів.
+/// Вибір із готових варіантів (уся пігулка натискається).
 private struct Presets<T: Hashable>: View {
     let options: [T]
     @Binding var value: T
     let label: (T) -> String
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(options, id: \.self) { o in
-                let on = value == o
-                Button { value = o } label: {
-                    Text(label(o)).font(.system(size: 11, weight: on ? .semibold : .regular)).lineLimit(1)
-                        .frame(maxWidth: .infinity).padding(.vertical, 5)
-                        .background { if on { Capsule().fill(.white.opacity(0.16)) } }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(2)
-        .glassEffect(.regular, in: .capsule)
+        PillPicker(options, selection: $value) { Text(label($0)) }
     }
 }
 

@@ -3,36 +3,16 @@ import SwiftUI
 /// Перемикач вкладок плеєра: музика з Budby / музика з браузера (чи Spotify/Музики).
 struct PlayerTabs: View {
     @ObservedObject var face: FaceModel
-    @Namespace private var ns
 
     var body: some View {
-        HStack(spacing: 2) {
-            tab("YouTube", "play.circle", .app)
-            tab("Spotify", "dot.radiowaves.right", .spotify)
-            tab(face.nowPlaying?.appPlayer == "Music" ? "Музика" : "Браузер", "globe", .browser)
+        PillPicker([FaceModel.PlayerTab.app, .spotify, .browser], selection: $face.playerTab, height: 28) { t in
+            switch t {
+            case .app: Label("YouTube", systemImage: "play.circle")
+            case .spotify: Label("Spotify", systemImage: "dot.radiowaves.right")
+            case .browser: Label(face.nowPlaying?.appPlayer == "Music" ? "Музика" : "Браузер", systemImage: "globe")
+            }
         }
-        .padding(3)
         .frame(width: 296)
-        .glassEffect(.regular, in: .capsule)
-    }
-
-    private func tab(_ title: String, _ icon: String, _ t: FaceModel.PlayerTab) -> some View {
-        let on = face.playerTab == t
-        return Button {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { face.playerTab = t }
-        } label: {
-            Label(title, systemImage: icon)
-                .font(.system(size: 11, weight: on ? .semibold : .regular))
-                .lineLimit(1)
-                .padding(.horizontal, 6).padding(.vertical, 6)
-                .foregroundStyle(on ? .primary : .secondary)
-                .frame(maxWidth: .infinity)
-                .background {
-                    if on { Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "tab", in: ns) }
-                }
-                .contentShape(Capsule())   // натискається вся «пігулка», а не лише текст
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -377,7 +357,8 @@ struct AppPlayerView: View {
                     }
                 if !query.isEmpty {
                     Button { query = ""; player.clearOnline() } label: {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.tertiary)
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(.tertiary)
+                            .frame(width: 24, height: 24).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }

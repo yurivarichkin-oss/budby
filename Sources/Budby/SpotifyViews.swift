@@ -87,8 +87,7 @@ struct SpotifyView: View {
             HStack {
                 Text("Повне підключення Spotify").font(.system(size: 15, weight: .semibold, design: .rounded))
                 Spacer()
-                Button { lib.backToRemote() } label: { Image(systemName: "xmark").font(.system(size: 11)) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                CloseButton { lib.backToRemote() }
             }
             Text("Плейлисти й пошук усередині Budby працюють через Web API Spotify. Spotify відкриває його лише розробникам із **Premium**. Один раз:")
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
