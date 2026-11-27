@@ -512,8 +512,10 @@ struct AppPlayerView: View {
         .overlay(alignment: .trailing) {
             if showHeart { heart(t, size: 11).padding(.trailing, 44) }
         }
+        .opacity(player.offlineOnly && !player.downloaded.contains(t.id) ? 0.35 : 1)
         .contextMenu {
             Button(player.isLiked(t) ? "Прибрати з вподобаних" : "Вподобати") { player.toggleLike(t) }
+            Button(player.isSingle(t) ? "Прибрати з офлайну" : "Зберегти офлайн") { player.toggleSingle(t) }
         }
     }
 }

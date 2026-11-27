@@ -30,11 +30,13 @@ struct PanelView: View {
     @ObservedObject var spotify: SpotifyLibrary
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("mixUsed") private var mixUsed = false
+    @State private var showStorage = false
     var onQuit: () -> Void
     @State private var showExtras = false
 
     private var expandedCard: CGSize {
-        CGSize(width: Layout.card.width, height: PanelState.cardHeight(extras: showExtras, appTab: face.playerTab != .browser || !onboarded))
+        CGSize(width: Layout.card.width,
+               height: PanelState.cardHeight(extras: showExtras, appTab: face.playerTab != .browser || !onboarded || showStorage))
     }
 
     var body: some View {
@@ -69,6 +71,7 @@ struct PanelView: View {
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
         .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t != .browser }
         .onChange(of: onboarded, initial: true) { _, o in if !o { state.appTab = true } }
+        .onChange(of: showStorage) { _, s in state.appTab = s || face.playerTab != .browser }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: face.playerTab)
     }
 
@@ -94,6 +97,10 @@ struct PanelView: View {
             if !onboarded {
                 OnboardingView(player: player, spotify: spotify, face: face) { onboarded = true }
                     .padding(.horizontal, 22)
+            } else if showStorage {
+                StorageView(player: player) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStorage = false } }
+                    .padding(.horizontal, 22)
+                    .transition(.opacity)
             } else {
             if !mixUsed && player.state == .ready {
                 Text("👆 Тицни на мене — підберу музику під твій смак")
@@ -175,6 +182,14 @@ struct PanelView: View {
             HStack {
                 Text("Budby 0.1").font(.system(size: 11)).foregroundStyle(.tertiary)
                 Spacer()
+                Button {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStorage.toggle() }
+                } label: {
+                    Image(systemName: "internaldrive").font(.system(size: 11))
+                }
+                .buttonStyle(.plain).foregroundStyle(showStorage ? .primary : .secondary)
+                .help("Сховище: кеш і офлайн")
+                .padding(.trailing, 8)
                 Button("Вийти", action: onQuit)
                     .buttonStyle(.plain)
                     .font(.system(size: 11))

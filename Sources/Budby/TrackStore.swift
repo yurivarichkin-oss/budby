@@ -8,8 +8,18 @@ actor TrackStore {
     private let fm = FileManager.default
     let dir = YTDLP.supportDir.appendingPathComponent("tracks")
     private let libraryDir = YTDLP.supportDir.appendingPathComponent("library")
-    /// Кеш прослуханого (без офлайн-плейлистів) — не більше 3 ГБ.
-    private let cacheLimit: Int64 = 3_000_000_000
+    /// Ліміт кешу прослуханого, ГБ (0 — не зберігати нічого, крім поточного й наступного).
+    nonisolated static var cacheLimitGB: Int {
+        get { UserDefaults.standard.object(forKey: "cacheLimitGB") as? Int ?? 3 }
+        set { UserDefaults.standard.set(newValue, forKey: "cacheLimitGB") }
+    }
+    /// Якість завантаження: висока (до 256 kbps) або економна (128 kbps).
+    nonisolated static var highQuality: Bool {
+        get { UserDefaults.standard.object(forKey: "highQuality") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "highQuality") }
+    }
+    /// Поточний і наступний трек — кеш їх не чіпає навіть із лімітом 0.
+    private var protected: Set<String> = []
 
     // черга завантажень: поточний трек і наступний — поза чергою
     private var queue: [String] = []
@@ -62,7 +72,8 @@ actor TrackStore {
         var result: URL?
         do {
             _ = try await YTDLP.run(try await YTDLP.authArgs() + [
-                "-f", "bestaudio[ext=m4a]/140", "--no-playlist", "--no-part", "-q",
+                "-f", Self.highQuality ? "bestaudio[ext=m4a]/140" : "140/bestaudio[ext=m4a]",
+                "--no-playlist", "--no-part", "-q",
                 "-o", dir.appendingPathComponent(".dl-\(id).%(ext)s").path,
                 "https://music.youtube.com/watch?v=\(id)",
             ])
@@ -98,20 +109,80 @@ actor TrackStore {
         UserDefaults.standard.set(Array(s), forKey: pinnedKey)
     }
 
-    /// Треки всіх офлайн-плейлистів (за збереженими списками).
-    private func pinnedTracks() -> Set<String> {
-        var ids = Set<String>()
+    /// Окремі треки, збережені офлайн.
+    nonisolated var offlineSingles: [LibraryTrack] { loadTracks("_singles") ?? [] }
+
+    func setSingle(_ t: LibraryTrack, _ on: Bool) {
+        var list = offlineSingles.filter { $0.id != t.id }
+        if on { list.insert(t, at: 0) }
+        saveTracks(list, playlist: "_singles")
+        if !on { evictIfNeeded() }
+    }
+
+    /// Прибрати плейлист з офлайну: файли стають кешем (і витісняються за лімітом) або видаляються одразу.
+    func removeOffline(_ playlistID: String, deleteFiles: Bool) {
+        setOffline(playlistID, false)
+        if deleteFiles {
+            let pinned = pinnedTracks()
+            for t in loadTracks(playlistID) ?? [] where !pinned.contains(t.id) && !protected.contains(t.id) { delete(t.id) }
+        }
+        evictIfNeeded()
+    }
+
+    func protect(_ ids: Set<String>) { protected = ids }
+
+    /// Треки всіх офлайн-плейлистів і окремі офлайн-треки — їх не видаляємо.
+    func pinnedTracks() -> Set<String> {
+        var ids = Set(offlineSingles.map(\.id))
         for p in offlinePlaylists {
             ids.formUnion(loadTracks(p)?.map(\.id) ?? [])
         }
         return ids
     }
 
+    private func delete(_ id: String) {
+        try? fm.removeItem(at: file(for: id))
+        try? fm.removeItem(at: dir.appendingPathComponent("\(id).climax.json"))
+    }
+
+    /// Видалити весь кеш (офлайн і поточний трек лишаються).
+    func clearCache() {
+        let keep = pinnedTracks().union(protected)
+        for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".m4a") {
+            let id = String(f.dropLast(4))
+            if !keep.contains(id) { delete(id) }
+        }
+    }
+
+    struct Stats {
+        var offlineBytes: Int64 = 0, cacheBytes: Int64 = 0, freeBytes: Int64 = 0
+        var playlists: [String: (done: Int, total: Int, bytes: Int64)] = [:]
+    }
+
+    func stats() -> Stats {
+        var sizes: [String: Int64] = [:]
+        for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        where f.pathExtension == "m4a" {
+            sizes[f.deletingPathExtension().lastPathComponent] = Int64((try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        var st = Stats()
+        let pinned = pinnedTracks()
+        for (id, b) in sizes { if pinned.contains(id) { st.offlineBytes += b } else { st.cacheBytes += b } }
+        for p in offlinePlaylists {
+            let ids = loadTracks(p)?.map(\.id) ?? []
+            st.playlists[p] = (ids.filter { sizes[$0] != nil }.count, ids.count, ids.reduce(0) { $0 + (sizes[$1] ?? 0) })
+        }
+        st.freeBytes = (try? YTDLP.supportDir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage).map { Int64($0) } ?? 0
+        return st
+    }
+
     /// Найстаріші треки з кешу — геть, поки кеш більший за ліміт.
-    private func evictIfNeeded() {
+    func evictIfNeeded() {
+        let cacheLimit = Int64(Self.cacheLimitGB) * 1_000_000_000
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])
         else { return }
-        let pinned = pinnedTracks()
+        let pinned = pinnedTracks().union(protected)
         var items = files.compactMap { url -> (URL, Int64, Date)? in
             guard url.pathExtension == "m4a", !pinned.contains(url.deletingPathExtension().lastPathComponent),
                   let v = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else { return nil }

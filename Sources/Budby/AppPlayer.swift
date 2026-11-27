@@ -39,6 +39,18 @@ final class AppPlayer: ObservableObject {
     /// Готуємо добірку «✨ Від Budby».
     @Published private(set) var makingMix = false
     static let mixPlaylist = LibraryPlaylist(id: "budby-mix", title: "✨ Від Budby")
+
+    // MARK: сховище
+    @Published private(set) var storage = TrackStore.Stats()
+    @Published private(set) var singles: Set<String> = Set(TrackStore.shared.offlineSingles.map(\.id))
+    @Published var cacheLimitGB = TrackStore.cacheLimitGB {
+        didSet { TrackStore.cacheLimitGB = cacheLimitGB; Task { await store.evictIfNeeded(); refreshStorage() } }
+    }
+    @Published var highQuality = TrackStore.highQuality { didSet { TrackStore.highQuality = highQuality } }
+    /// Грати лише завантажене (літак, мобільний інтернет).
+    @Published var offlineOnly = UserDefaults.standard.bool(forKey: "offlineOnly") {
+        didSet { UserDefaults.standard.set(offlineOnly, forKey: "offlineOnly") }
+    }
     private var loadedAt = Date.distantPast
     private var refreshTimer: Timer?
 
@@ -410,6 +422,15 @@ final class AppPlayer: ObservableObject {
         if let prev = lastStarted, duration > 0 {
             PlayHistory.shared.record(prev, fraction: position / duration)
         }
+        // «лише завантажене» — перескакуємо до найближчого треку, що є на диску
+        if offlineOnly, let i = index, !store.isDownloaded(queue[i].id) {
+            let order = Array(queue.indices[i...]) + Array(queue.indices[..<i])
+            guard let j = order.first(where: { store.isDownloaded(queue[$0].id) }) else {
+                player.pause(); buffering = false
+                return
+            }
+            index = j
+        }
         guard let t = current else { return }
         lastStarted = t
         player.pause()
@@ -459,6 +480,8 @@ final class AppPlayer: ObservableObject {
     private func prefetchNext() {
         guard let n = nextIndex(auto: true), n != index, queue.indices.contains(n) else { return }
         let next = queue[n]
+        Task { await store.protect(Set([next.id] + (current.map { [$0.id] } ?? []))) }
+        guard !offlineOnly else { return }
         Task {
             if let f = await store.fetch(next.id, urgent: true) {
                 _ = await ClimaxAnalyzer.analyze(f)
@@ -498,10 +521,41 @@ final class AppPlayer: ObservableObject {
 
     // MARK: - Офлайн
 
+    func refreshStorage() {
+        Task { storage = await store.stats() }
+    }
+
+    func clearCache() {
+        Task { await store.clearCache(); refreshDownloaded(); refreshStorage() }
+    }
+
+    /// Прибрати плейлист з офлайну; deleteFiles — видалити файли одразу (інакше стануть кешем).
+    func removeOffline(_ id: String, deleteFiles: Bool) {
+        offline.remove(id)
+        offlineProgress[id] = nil
+        Task { await store.removeOffline(id, deleteFiles: deleteFiles); refreshDownloaded(); refreshStorage() }
+    }
+
+    func isSingle(_ t: LibraryTrack) -> Bool { singles.contains(t.id) }
+
+    /// Окремий трек — офлайн (або прибрати).
+    func toggleSingle(_ t: LibraryTrack) {
+        let on = !singles.contains(t.id)
+        if on { singles.insert(t.id) } else { singles.remove(t.id) }
+        Task {
+            await store.setSingle(t, on)
+            if on, let f = await store.fetch(t.id) { _ = await ClimaxAnalyzer.analyze(f) }
+            refreshDownloaded(); refreshStorage()
+        }
+    }
+
+    var singleTracks: [LibraryTrack] { store.offlineSingles }
+
     func toggleOffline(_ p: LibraryPlaylist) {
         let on = !offline.contains(p.id)
-        if on { offline.insert(p.id) } else { offline.remove(p.id); offlineProgress[p.id] = nil }
-        Task { await store.setOffline(p.id, on) }
+        guard on else { removeOffline(p.id, deleteFiles: false); return }
+        offline.insert(p.id)
+        Task { await store.setOffline(p.id, on); refreshStorage() }
         if on {
             if selectedPlaylist?.id == p.id { downloadAll(p, tracks) }
             else if let cached = store.loadTracks(p.id) { downloadAll(p, cached) }
@@ -519,6 +573,7 @@ final class AppPlayer: ObservableObject {
                 guard offline.contains(p.id) else { return }
                 done += 1
                 offlineProgress[p.id] = done >= list.count ? nil : (done, list.count)
+                if done % 5 == 0 || done >= list.count { refreshStorage() }
                 if let f { _ = await ClimaxAnalyzer.analyze(f) }
                 refreshDownloaded()
             }
