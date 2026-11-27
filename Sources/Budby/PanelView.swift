@@ -44,7 +44,7 @@ struct PanelView: View {
 
     private var expandedCard: CGSize {
         CGSize(width: Layout.card.width,
-               height: PanelState.cardHeight(extras: showSettings, appTab: face.playerTab != .browser || !onboarded || showSettings))
+               height: PanelState.cardHeight(extras: false, appTab: face.playerTab != .browser || !onboarded || showSettings))
     }
 
     var body: some View {
@@ -93,7 +93,7 @@ struct PanelView: View {
         .onChange(of: onboarded, initial: true) { _, o in if !o { state.appTab = true } }
         .onChange(of: showSettings) { _, s in
             state.appTab = s || face.playerTab != .browser
-            state.extrasOpen = s
+            state.extrasOpen = false   // налаштування не збільшують вікно
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: face.playerTab)
     }
@@ -172,7 +172,6 @@ struct PanelView: View {
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                         .padding(.top, -8)
                 }
-                PlayerTabs(face: face)
                 Group {
                     switch face.playerTab {
                     case .browser: ExternalPlayerView(face: face)
@@ -187,6 +186,13 @@ struct PanelView: View {
             listenStatus.padding(.horizontal, 22)
 
             if !showSettings { Spacer(minLength: 0) }   // у налаштуваннях місце займає їхній скрол
+
+            // вкладки — внизу, прямо над міні-плеєром (з'являється — піднімає їх над собою)
+            if onboarded && !showSettings {
+                PlayerTabs(face: face)
+                    .padding(.bottom, -6)
+                    .transition(.opacity)
+            }
 
             let showMini = showSettings || !onboarded || !MiniPlayer.mainPlayerVisible(face, player)
             HStack(spacing: 10) {
