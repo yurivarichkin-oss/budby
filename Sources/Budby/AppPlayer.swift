@@ -186,6 +186,12 @@ final class AppPlayer: ObservableObject {
 
     func isLiked(_ t: LibraryTrack) -> Bool { liked.contains(t.id) }
 
+    /// Лайк треку, що грає в браузері (YouTube Music / YouTube).
+    func toggleLike(_ np: NowPlayingTrack) {
+        guard let id = np.videoID else { return }
+        toggleLike(LibraryTrack(id: id, title: np.title, artist: np.artist, duration: np.duration, thumbnail: np.artwork))
+    }
+
     /// Лайк просто в акаунт YouTube Music (трек з'явиться у «Вподобаних» і на сайті).
     func toggleLike(_ t: LibraryTrack) {
         let on = !liked.contains(t.id)

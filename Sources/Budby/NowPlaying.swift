@@ -20,6 +20,7 @@ struct NowPlayingTrack: Equatable {
     var tabID: String?               // id вкладки (Chrome-подібні) або URL (Safari)
     var safari = false
     var appPlayer: String?           // «Spotify» / «Music», якщо грає там
+    var videoID: String?             // id треку YouTube (з адреси вкладки) — для лайка
 
     var canControl: Bool { browser != nil || appPlayer != nil }
 
@@ -247,6 +248,7 @@ final class NowPlaying {
                 track.artwork = f[6].isEmpty ? nil : URL(string: f[6])
                 track.browser = b.name
                 track.tabID = parts[1]
+                track.videoID = URLComponents(string: parts[0])?.queryItems?.first { $0.name == "v" }?.value
                 track.safari = b.safari
                 if track.isPlaying {
                     lastTab = (b.name, parts[1])

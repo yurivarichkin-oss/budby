@@ -62,7 +62,8 @@ final class TrayController: NSObject {
     private let state = PanelState()
     private lazy var panel: FacePanel = {
         let p = FacePanel()
-        p.contentView = NSHostingView(rootView: PanelView(face: face, state: state, player: player, spotify: spotify, onQuit: { NSApp.terminate(nil) }))
+        p.contentView = NSHostingView(rootView: PanelView(face: face, state: state, player: player, spotify: spotify, onQuit: { NSApp.terminate(nil) })
+            .environmentObject(player))
         return p
     }()
     private var monitors: [Any] = []

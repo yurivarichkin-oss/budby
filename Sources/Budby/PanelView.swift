@@ -129,12 +129,18 @@ struct PanelView: View {
 
             if !showSettings { Spacer(minLength: 0) }   // у налаштуваннях місце займає їхній скрол
 
+            let showMini = showSettings || !onboarded || !MiniPlayer.mainPlayerVisible(face, player)
             HStack(spacing: 10) {
-                MiniPlayer(face: face, player: player) { tab in
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                        showSettings = false
-                        face.playerTab = tab
+                if showMini {
+                    MiniPlayer(face: face, player: player) { tab in
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                            showSettings = false
+                            face.playerTab = tab
+                        }
                     }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                } else {
+                    Spacer()
                 }
                 // кнопка налаштувань: велика скляна кругла, натискається вся
                 ZStack {
@@ -152,10 +158,11 @@ struct PanelView: View {
                 }
                 .help("Налаштування")
             }
-            .padding(10)
-            .glassEffect(.regular, in: .rect(cornerRadius: 18))
-            .padding(.horizontal, 12)
+            .padding(showMini ? 10 : 0)
+            .glassEffect(showMini ? .regular : .identity, in: .rect(cornerRadius: 18))
+            .padding(.horizontal, showMini ? 12 : 22)
             .padding(.bottom, 12)
+            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: showMini)
         }
         .frame(width: Layout.card.width)
     }

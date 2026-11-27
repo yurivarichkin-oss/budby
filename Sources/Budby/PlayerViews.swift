@@ -19,6 +19,7 @@ struct PlayerTabs: View {
 /// Плеєр для музики, що грає в браузері (YouTube Music / YouTube), Spotify чи Музиці.
 struct ExternalPlayerView: View {
     @ObservedObject var face: FaceModel
+    @EnvironmentObject var player: AppPlayer
     @State private var volume: Double = 50
     @State private var draggingVolume = false
     @State private var seekValue: Double = 0
@@ -79,6 +80,21 @@ struct ExternalPlayerView: View {
                     .foregroundStyle(.tertiary)
             }
             Spacer(minLength: 0)
+            if let id = np.videoID {
+                let on = player.liked.contains(id)
+                ZStack {
+                    Circle().fill(Color.white.opacity(0.001))
+                    Image(systemName: on ? "heart.fill" : "heart")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(on ? Color(red: 1, green: 0.4, blue: 0.55) : .secondary)
+                        .contentTransition(.symbolEffect(.replace))
+                        .symbolEffect(.bounce, value: on)
+                }
+                .frame(width: 30, height: 30)
+                .contentShape(Circle())
+                .onTapGesture { player.toggleLike(np) }
+                .help(on ? "Прибрати з вподобаних" : "Вподобати в YouTube Music")
+            }
         }
     }
 
@@ -501,17 +517,17 @@ struct AppPlayerView: View {
     }
 }
 
-/// Міні-плеєр унизу панелі: завжди на місці, керує тим, що грає зараз (Budby, браузер чи Spotify).
+/// Міні-плеєр унизу панелі: видно лише тоді, коли не видно головного плеєра того, що грає.
 struct MiniPlayer: View {
     @ObservedObject var face: FaceModel
     @ObservedObject var player: AppPlayer
     /// Натиснули на трек — показати його вкладку.
     var open: (FaceModel.PlayerTab) -> Void
 
-    private enum Source { case app, external, none }
+    enum Source { case app, external, none }
 
-    /// Що показувати: те, що грає; якщо ніщо не грає — останнє з Budby, далі зовнішнє.
-    private var source: Source {
+    /// Що зараз «головне»: те, що грає; якщо ніщо не грає — останнє з Budby, далі зовнішнє.
+    static func source(_ face: FaceModel, _ player: AppPlayer) -> Source {
         if player.isPlaying { return .app }
         if face.nowPlaying?.isPlaying == true { return .external }
         if player.current != nil { return .app }
@@ -519,25 +535,58 @@ struct MiniPlayer: View {
         return .none
     }
 
+    /// Чи вже видно повний плеєр цього джерела на відкритій вкладці.
+    static func mainPlayerVisible(_ face: FaceModel, _ player: AppPlayer) -> Bool {
+        switch source(face, player) {
+        case .app: return face.playerTab == .app && player.state == .ready
+        case .external:
+            let spotify = face.nowPlaying?.appPlayer == "Spotify"
+            return face.playerTab == (spotify ? .spotify : .browser)
+        case .none: return false
+        }
+    }
+
+    private var source: Source { Self.source(face, player) }
+
     var body: some View {
         HStack(spacing: 10) {
             info
                 .contentShape(Rectangle())
                 .onTapGesture {
                     switch source {
-                    case .app: open(.app)
+                    case .app, .none: open(.app)
                     case .external: open(face.nowPlaying?.appPlayer == "Spotify" ? .spotify : .browser)
-                    case .none: open(.app)
                     }
                 }
             Spacer(minLength: 4)
             HStack(spacing: 2) {
-                control("backward.fill", 12) { act(.previous) }
+                if let liked = likeState {
+                    control(liked ? "heart.fill" : "heart", 13, tint: liked ? Color(red: 1, green: 0.4, blue: 0.55) : nil) { like() }
+                }
                 control(playing ? "pause.fill" : "play.fill", 15) { act(.toggle) }
+                    .disabled(source == .none && player.state != .ready)
+                    .opacity(source == .none && player.state != .ready ? 0.4 : 1)
                 control("forward.fill", 12) { act(.next) }
+                    .disabled(source == .none)
+                    .opacity(source == .none ? 0.4 : 1)
             }
-            .disabled(source == .none && player.state != .ready)
-            .opacity(source == .none && player.state != .ready ? 0.4 : 1)
+        }
+    }
+
+    /// nil — сердечка нема (Spotify без Premium, або нічого не грає).
+    private var likeState: Bool? {
+        switch source {
+        case .app: player.current.map { player.isLiked($0) }
+        case .external: face.nowPlaying?.videoID.map { player.liked.contains($0) }
+        case .none: nil
+        }
+    }
+
+    private func like() {
+        switch source {
+        case .app: if let t = player.current { player.toggleLike(t) }
+        case .external: if let np = face.nowPlaying { player.toggleLike(np) }
+        case .none: break
         }
     }
 
@@ -575,18 +624,15 @@ struct MiniPlayer: View {
         switch source {
         case .external: face.control(c)
         case .app, .none:
-            switch c {
-            case .previous: player.previous()
-            case .next: player.next()
-            default: player.toggle()
-            }
+            if case .next = c { player.next() } else { player.toggle() }
         }
     }
 
-    private func control(_ symbol: String, _ size: CGFloat, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, _ size: CGFloat, tint: Color? = nil, action: @escaping () -> Void) -> some View {
         ZStack {
             Circle().fill(Color.white.opacity(0.001))
             Image(systemName: symbol).font(.system(size: size, weight: .semibold))
+                .foregroundStyle(tint ?? .primary)
                 .contentTransition(.symbolEffect(.replace))
         }
         .frame(width: 30, height: 30)
