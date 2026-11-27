@@ -27,6 +27,13 @@ final class AppPlayer: ObservableObject {
     @Published private(set) var tracks: [LibraryTrack] = []
     @Published private(set) var loadingTracks = false
     @Published private(set) var refreshing = false
+    /// Усі треки з усіх плейлистів (для пошуку в бібліотеці).
+    @Published private(set) var library: [LibraryTrack] = []
+    /// Пошук у всьому YouTube Music.
+    @Published private(set) var online: [LibraryTrack] = []
+    @Published private(set) var onlineQuery = ""
+    @Published private(set) var searchingOnline = false
+    private var searchTask: Task<Void, Never>?
     private var loadedAt = Date.distantPast
     private var refreshTimer: Timer?
 
@@ -116,6 +123,7 @@ final class AppPlayer: ObservableObject {
                 UserDefaults.standard.set(true, forKey: "connected")
                 let last = UserDefaults.standard.string(forKey: "playlist")
                 select(list.first { $0.id == last } ?? list[0])
+                indexLibrary(list)
             } catch {
                 // нема інтернету — бібліотека з диска
                 if let cached = store.loadPlaylists(), !cached.isEmpty {
@@ -129,6 +137,67 @@ final class AppPlayer: ObservableObject {
                 }
             }
         }
+    }
+
+    // MARK: - Пошук
+
+    /// Бібліотека для пошуку: усі плейлисти (з диска одразу, з мережі — у фоні, якщо застаріли).
+    private func indexLibrary(_ list: [LibraryPlaylist]) {
+        rebuildLibrary()
+        Task {
+            for p in list {
+                let file = YTDLP.supportDir.appendingPathComponent("library/\(p.id).json")
+                let age = ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date)
+                    .map { Date().timeIntervalSince($0) } ?? .infinity
+                guard age > 6 * 3600 else { continue }
+                if let j = try? await YTDLP.json(["--flat-playlist", "-J", "https://www.youtube.com/playlist?list=\(p.id)"]) {
+                    await store.saveTracks((j["entries"] as? [[String: Any]] ?? []).compactMap(Self.track), playlist: p.id)
+                }
+            }
+            rebuildLibrary()
+        }
+    }
+
+    private func rebuildLibrary() {
+        var seen = Set<String>(), all: [LibraryTrack] = []
+        // спершу поточний плейлист, далі решта
+        let order = (selectedPlaylist.map { [$0] } ?? []) + playlists.filter { $0.id != selectedPlaylist?.id }
+        for p in order {
+            for t in (p.id == selectedPlaylist?.id ? tracks : store.loadTracks(p.id) ?? []) where seen.insert(t.id).inserted {
+                all.append(t)
+            }
+        }
+        library = all
+    }
+
+    func searchLibrary(_ q: String) -> [LibraryTrack] {
+        let q = q.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return [] }
+        let source = library.isEmpty ? tracks : library
+        return Array(source.filter {
+            $0.title.localizedStandardContains(q) || ($0.artist?.localizedStandardContains(q) ?? false)
+        }.prefix(40))
+    }
+
+    func searchOnline(_ q: String) {
+        let q = q.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty, q != onlineQuery || online.isEmpty else { return }
+        searchTask?.cancel()
+        onlineQuery = q
+        searchingOnline = true
+        searchTask = Task {
+            defer { if onlineQuery == q { searchingOnline = false } }
+            let found = (try? await MusicSearch.songs(q)) ?? []
+            guard !Task.isCancelled, onlineQuery == q else { return }
+            online = found
+        }
+    }
+
+    func clearOnline() {
+        searchTask?.cancel()
+        online = []
+        onlineQuery = ""
+        searchingOnline = false
     }
 
     /// Тихо перечитує поточний плейлист (список не зникає, поки йде оновлення).
@@ -163,6 +232,7 @@ final class AppPlayer: ObservableObject {
                 tracks = (j["entries"] as? [[String: Any]] ?? []).compactMap(Self.track)
                 loadedAt = Date()
                 await store.saveTracks(tracks, playlist: p.id)
+                rebuildLibrary()
                 if offline.contains(p.id) { downloadAll(p, tracks) }   // нові треки в офлайн-плейлисті
             } catch {
                 guard !Task.isCancelled else { return }

@@ -178,14 +178,9 @@ struct AppPlayerView: View {
     @State private var seeking = false
     @State private var query = ""
 
-    /// Треки плейлиста з урахуванням пошуку (назва або виконавець).
-    private var shown: [LibraryTrack] {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return player.tracks }
-        return player.tracks.filter {
-            $0.title.localizedStandardContains(q) || ($0.artist?.localizedStandardContains(q) ?? false)
-        }
-    }
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    /// Без пошуку — плейлист; з пошуком — збіги в усій бібліотеці.
+    private var shown: [LibraryTrack] { searching ? player.searchLibrary(query) : player.tracks }
 
     var body: some View {
         switch player.state {
@@ -330,7 +325,7 @@ struct AppPlayerView: View {
                 }
                 if player.loadingTracks { ProgressView().controlSize(.mini) }
                 else {
-                    Text(query.isEmpty ? "\(player.tracks.count) треків" : "\(shown.count) з \(player.tracks.count)")
+                    Text("\(player.tracks.count) треків")
                         .font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
                 }
                 Button { player.refresh() } label: {
@@ -348,11 +343,18 @@ struct AppPlayerView: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
-                TextField("Пошук у плейлисті", text: $query)
+                TextField("Пошук у бібліотеці та YouTube Music", text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
+                    .onSubmit { player.searchOnline(query) }   // Enter — шукати всюди
+                    .task(id: query) {
+                        // бібліотека майже нічого не знайшла — через мить шукаємо в YouTube Music
+                        guard searching else { player.clearOnline(); return }
+                        try? await Task.sleep(for: .milliseconds(600))
+                        if !Task.isCancelled, shown.count < 3 { player.searchOnline(query) }
+                    }
                 if !query.isEmpty {
-                    Button { query = "" } label: {
+                    Button { query = ""; player.clearOnline() } label: {
                         Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.tertiary)
                     }
                     .buttonStyle(.plain)
@@ -363,10 +365,10 @@ struct AppPlayerView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
-                        ForEach(shown) { t in row(t).id(t.id) }
-                        if shown.isEmpty && !query.isEmpty {
-                            Text("Нічого не знайдено").font(.system(size: 11)).foregroundStyle(.tertiary)
-                                .padding(.top, 20)
+                        if searching {
+                            searchResults
+                        } else {
+                            ForEach(shown) { t in row(t, in: player.tracks).id(t.id) }
                         }
                     }
                 }
@@ -399,9 +401,50 @@ struct AppPlayerView: View {
         .help(on ? "Плейлист збережено офлайн (натисни, щоб прибрати)" : "Зберегти плейлист офлайн")
     }
 
-    private func row(_ t: LibraryTrack) -> some View {
+    /// Результати пошуку: спершу бібліотека, далі YouTube Music.
+    @ViewBuilder private var searchResults: some View {
+        let local = shown
+        if !local.isEmpty {
+            section("У бібліотеці", local.count)
+            ForEach(local) { t in row(t, in: local).id("l-" + t.id) }
+        }
+        let onlineFresh = player.onlineQuery == query.trimmingCharacters(in: .whitespaces)
+        if player.searchingOnline {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text("Шукаю в YouTube Music…").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 10)
+        } else if onlineFresh && !player.online.isEmpty {
+            section("YouTube Music", player.online.count)
+            ForEach(player.online) { t in row(t, in: player.online).id("o-" + t.id) }
+        } else if onlineFresh {
+            Text(local.isEmpty ? "Нічого не знайдено" : "У YouTube Music нічого більше")
+                .font(.system(size: 11)).foregroundStyle(.tertiary).padding(.vertical, 10)
+        } else {
+            Button { player.searchOnline(query) } label: {
+                Label("Шукати в YouTube Music", systemImage: "magnifyingglass")
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func section(_ title: String, _ count: Int) -> some View {
+        HStack {
+            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+            Spacer()
+            Text("\(count)").font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 2)
+    }
+
+    private func row(_ t: LibraryTrack, in list: [LibraryTrack]) -> some View {
         let on = player.current?.id == t.id
-        return Button { player.play(t, in: player.tracks) } label: {
+        return Button { player.play(t, in: list) } label: {
             HStack(spacing: 8) {
                 AsyncImage(url: t.thumbnail) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
                     Color.white.opacity(0.06)
