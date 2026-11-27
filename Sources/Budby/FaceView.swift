@@ -63,7 +63,8 @@ struct FaceView: View {
         let pose = face.pose(at: t)
         let pp = face.powerPose(at: t)
         let live = 1 - pp.mute   // під час запуску/вимкнення «живі» рухи вимкнені
-        let groove = face.groove * (1 - pose.mute) * live
+        let hype = face.climax   // кульмінація: сміливіші рухи, яскравіші очі
+        let groove = face.groove * (1 - pose.mute) * live * (1 + 0.35 * hype)
         let level = face.level
         let g = GrooveMotion.at(phase: face.beatPhase(at: t), t: t, level: level, energy: face.energy,
                                 seed: face.trackSeed, kind: face.genreKind)
@@ -138,8 +139,8 @@ struct FaceView: View {
             .frame(width: eyeW * 2 + gap, height: eyeH)
             .foregroundStyle(glow)
             .shadow(color: glow.opacity(min(1, 0.75 + 0.25 * level + 0.3 * punch)), radius: compact ? 1.5 : H * (0.06 + 0.04 * level + 0.03 * punch))
-            .shadow(color: glow.opacity(0.35 + 0.4 * level), radius: compact ? 3 : H * (0.14 + 0.12 * level))
-            .scaleEffect((1 + 0.04 * level) * pose.scale)
+            .shadow(color: glow.opacity(min(1, 0.35 + 0.4 * level + 0.3 * hype)), radius: compact ? 3 : H * (0.14 + 0.12 * level + 0.1 * hype))
+            .scaleEffect((1 + 0.04 * level + 0.07 * hype) * pose.scale)
             .scaleEffect(x: 1, y: face.blink && live > 0.5 ? 0.08 : 1)
             .scaleEffect(x: pp.eyeSX, y: 1)
             .opacity(pp.eyeAlpha)

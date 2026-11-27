@@ -150,6 +150,8 @@ final class FaceModel: ObservableObject {
     var trackSeed = 0
     /// Група жанрів поточного треку — від неї залежить манера рухів.
     var genreKind: GenreKind = .other
+    /// 0…1 — триває кульмінація (розумна гучність підсилює): робот збуджується.
+    var climax: Double = 0
     /// Останній сильний удар у треку (час) і його сила — короткий «поштовх» голови.
     var punchTime: Double = 0
     var punch: Double = 0

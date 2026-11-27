@@ -32,12 +32,26 @@ final class AppPlayer: ObservableObject {
     @Published private(set) var buffering = false
     @Published private(set) var position: Double = 0
     @Published private(set) var duration: Double = 0
-    @Published var volume: Double = 0.8 { didSet { player.volume = Float(volume); UserDefaults.standard.set(volume, forKey: "volume") } }
+    @Published var volume: Double = 0.8 { didSet { applyVolume(); UserDefaults.standard.set(volume, forKey: "volume") } }
+    /// Розумна гучність: плавно підсилює кульмінації.
+    @Published var smartVolume = true { didSet { applyVolume(); UserDefaults.standard.set(smartVolume, forKey: "smartVolume") } }
+    /// Кульмінації поточного треку (коли трек уже на диску й проаналізований).
+    @Published private(set) var climax: ClimaxMap?
+    /// 0…1 — наскільки зараз підсилено (для робота й інтерфейсу).
+    @Published private(set) var boost: Double = 0
+    /// Треки, що вже є на диску; офлайн-плейлисти; прогрес їх завантаження.
+    @Published private(set) var downloaded: Set<String> = []
+    @Published private(set) var offline: Set<String> = TrackStore.shared.offlinePlaylists
+    @Published private(set) var offlineProgress: [String: (done: Int, total: Int)] = [:]
+    /// Бібліотека з диска (нема інтернету).
+    @Published private(set) var offlineMode = false
 
     var current: LibraryTrack? { index.flatMap { queue.indices.contains($0) ? queue[$0] : nil } }
 
     /// Почали грати в Budby (щоб поставити браузер на паузу й показати вкладку «Budby»).
     var onStartedPlaying: (() -> Void)?
+    /// Змінилось підсилення кульмінації 0…1 (робот «збуджується»).
+    var onBoost: ((Double) -> Void)?
     /// Змінився трек (для настрою й реакцій).
     var onTrackChange: ((LibraryTrack?) -> Void)?
 
@@ -47,11 +61,18 @@ final class AppPlayer: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var statusObs: AnyCancellable?
     private var loadTask: Task<Void, Never>?
+    private var volumeTimer: Timer?
+    private let store = TrackStore.shared
 
     init() {
         let saved = UserDefaults.standard.object(forKey: "volume") as? Double
         volume = saved ?? 0.8
-        player.volume = Float(volume)
+        smartVolume = UserDefaults.standard.object(forKey: "smartVolume") as? Bool ?? true
+        refreshDownloaded()
+        // гучність перераховуємо 20 разів/с — підйоми на кульмінаціях тривають секунди, тож це плавно
+        volumeTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyVolume() }
+        }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
                                                       queue: .main) { [weak self] t in
             MainActor.assumeIsolated {
@@ -81,12 +102,23 @@ final class AppPlayer: ObservableObject {
                     list.append(LibraryPlaylist(id: id, title: title))
                 }
                 playlists = list
+                offlineMode = false
+                await store.savePlaylists(list)
                 state = .ready
                 UserDefaults.standard.set(true, forKey: "connected")
                 let last = UserDefaults.standard.string(forKey: "playlist")
                 select(list.first { $0.id == last } ?? list[0])
             } catch {
-                state = .failed(Self.friendly(error))
+                // нема інтернету — бібліотека з диска
+                if let cached = store.loadPlaylists(), !cached.isEmpty {
+                    playlists = cached
+                    offlineMode = true
+                    state = .ready
+                    let last = UserDefaults.standard.string(forKey: "playlist")
+                    select(cached.first { $0.id == last } ?? cached[0])
+                } else {
+                    state = .failed(Self.friendly(error))
+                }
             }
         }
     }
@@ -102,8 +134,16 @@ final class AppPlayer: ObservableObject {
                 let j = try await YTDLP.json(["--flat-playlist", "-J", "https://www.youtube.com/playlist?list=\(p.id)"])
                 guard !Task.isCancelled else { return }
                 tracks = (j["entries"] as? [[String: Any]] ?? []).compactMap(Self.track)
+                await store.saveTracks(tracks, playlist: p.id)
+                if offline.contains(p.id) { downloadAll(p, tracks) }   // нові треки в офлайн-плейлисті
             } catch {
-                if !Task.isCancelled { state = .failed(Self.friendly(error)) }
+                guard !Task.isCancelled else { return }
+                if let cached = store.loadTracks(p.id) {
+                    tracks = cached
+                    offlineMode = true
+                } else {
+                    state = .failed(Self.friendly(error))
+                }
             }
         }
     }
@@ -167,11 +207,20 @@ final class AppPlayer: ObservableObject {
         position = 0
         duration = t.duration
         buffering = true
+        climax = nil
         onTrackChange?(t)
         Task {
             do {
-                let url = try await stream(t.id)
+                // на диску — грає миттєво; інакше — потік, а файл качаємо паралельно
+                let local = store.isDownloaded(t.id) ? store.file(for: t.id) : nil
+                let url: URL
+                if let local { url = local } else { url = try await stream(t.id) }
                 guard current?.id == t.id else { return }   // поки чекали — перемкнули
+                if local == nil {
+                    Task {
+                        if let f = await store.fetch(t.id, urgent: true) { await self.trackReady(t.id, f) }
+                    }
+                }
                 let item = AVPlayerItem(url: url)
                 if let o = endObserver { NotificationCenter.default.removeObserver(o) }
                 endObserver = NotificationCenter.default.addObserver(
@@ -180,6 +229,7 @@ final class AppPlayer: ObservableObject {
                 player.replaceCurrentItem(with: item)
                 player.play()
                 onStartedPlaying?()
+                if let local { await trackReady(t.id, local) }
                 prefetchNext()
             } catch {
                 buffering = false
@@ -196,11 +246,74 @@ final class AppPlayer: ObservableObject {
         return url
     }
 
-    /// Готуємо наступний трек заздалегідь — щоб між треками не було паузи.
+    /// Наступний трек качаємо заздалегідь — стартує миттєво і вже проаналізований.
     private func prefetchNext() {
         guard let i = index, queue.count > 1 else { return }
         let next = queue[(i + 1) % queue.count]
-        Task { _ = try? await stream(next.id) }
+        Task {
+            if let f = await store.fetch(next.id, urgent: true) {
+                _ = await ClimaxAnalyzer.analyze(f)
+                refreshDownloaded()
+            }
+        }
+    }
+
+    /// Трек на диску: аналізуємо кульмінації (для поточного — одразу застосовуємо).
+    private func trackReady(_ id: String, _ file: URL) async {
+        refreshDownloaded()
+        let map = await ClimaxAnalyzer.analyze(file)
+        if current?.id == id { climax = map }
+    }
+
+    private func refreshDownloaded() {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: store.dir.path)) ?? []
+        downloaded = Set(files.filter { $0.hasSuffix(".m4a") }.map { String($0.dropLast(4)) })
+    }
+
+    // MARK: - Гучність
+
+    private func applyVolume() {
+        var gainDb = 0.0
+        if smartVolume, let c = climax { gainDb = c.boostDb(at: position(now: true)) }
+        // запас: базова гучність трохи нижча, щоб на піку кульмінації не перевищити повну
+        let headroom = smartVolume ? -ClimaxAnalyzer.maxBoostDb : 0
+        player.volume = Float(volume * pow(10, (headroom + gainDb) / 20))
+        let b = gainDb / ClimaxAnalyzer.maxBoostDb
+        if abs(b - boost) > 0.02 || (b == 0 && boost != 0) { boost = b; onBoost?(b) }
+    }
+
+    private func position(now: Bool) -> Double {
+        let t = player.currentTime().seconds
+        return t.isFinite ? t : position
+    }
+
+    // MARK: - Офлайн
+
+    func toggleOffline(_ p: LibraryPlaylist) {
+        let on = !offline.contains(p.id)
+        if on { offline.insert(p.id) } else { offline.remove(p.id); offlineProgress[p.id] = nil }
+        Task { await store.setOffline(p.id, on) }
+        if on {
+            if selectedPlaylist?.id == p.id { downloadAll(p, tracks) }
+            else if let cached = store.loadTracks(p.id) { downloadAll(p, cached) }
+        }
+    }
+
+    private func downloadAll(_ p: LibraryPlaylist, _ list: [LibraryTrack]) {
+        let missing = list.filter { !store.isDownloaded($0.id) }
+        guard !missing.isEmpty else { offlineProgress[p.id] = nil; return }
+        var done = list.count - missing.count
+        offlineProgress[p.id] = (done, list.count)
+        for t in missing {
+            Task {
+                let f = await store.fetch(t.id)
+                guard offline.contains(p.id) else { return }
+                done += 1
+                offlineProgress[p.id] = done >= list.count ? nil : (done, list.count)
+                if let f { _ = await ClimaxAnalyzer.analyze(f) }
+                refreshDownloaded()
+            }
+        }
     }
 
     func pauseForExternal() { if isPlaying { player.pause() } }

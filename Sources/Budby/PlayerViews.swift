@@ -238,6 +238,7 @@ struct AppPlayerView: View {
                         if editing { seekValue = pos; seeking = true } else { player.seek(seekValue); seeking = false }
                     }
                     .controlSize(.mini)
+                    .overlay(alignment: .bottom) { climaxMarks }
                     HStack {
                         Text(ExternalPlayerView.time(pos))
                         Spacer()
@@ -255,7 +256,36 @@ struct AppPlayerView: View {
                 Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(.secondary)
                 Slider(value: $player.volume, in: 0...1).controlSize(.mini)
                 Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
+                Button { player.smartVolume.toggle() } label: {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(player.smartVolume ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
+                        .scaleEffect(1 + 0.25 * player.boost)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(player.smartVolume ? "Розумна гучність увімкнена: кульмінації трохи гучніші" : "Розумна гучність вимкнена")
             }
+        }
+    }
+
+    /// Кульмінації на прогрес-барі — світні відрізки.
+    @ViewBuilder private var climaxMarks: some View {
+        if player.smartVolume, let c = player.climax, c.duration > 0 {
+            GeometryReader { geo in
+                ForEach(Array(c.segments.enumerated()), id: \.offset) { _, seg in
+                    let x0 = seg.start / c.duration * geo.size.width, x1 = seg.end / c.duration * geo.size.width
+                    Capsule()
+                        .fill(Color(red: 0.45, green: 0.95, blue: 0.9).opacity(0.75))
+                        .shadow(color: Color(red: 0.45, green: 0.95, blue: 0.9), radius: 2)
+                        .frame(width: max(2, x1 - x0), height: 2)
+                        .offset(x: x0, y: geo.size.height - 2)
+                }
+            }
+            .frame(height: 4)
+            .offset(y: 3)
+            .allowsHitTesting(false)
         }
     }
 
@@ -285,8 +315,12 @@ struct AppPlayerView: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 Spacer()
+                if player.offlineMode {
+                    Label("офлайн", systemImage: "wifi.slash").font(.system(size: 10)).foregroundStyle(.orange)
+                }
                 if player.loadingTracks { ProgressView().controlSize(.mini) }
                 else { Text("\(player.tracks.count) треків").font(.system(size: 10)).foregroundStyle(.tertiary) }
+                if let p = player.selectedPlaylist { offlineButton(p) }
             }
             ScrollViewReader { proxy in
                 ScrollView {
@@ -300,6 +334,27 @@ struct AppPlayerView: View {
                 }
             }
         }
+    }
+
+    private func offlineButton(_ p: LibraryPlaylist) -> some View {
+        let on = player.offline.contains(p.id)
+        let prog = player.offlineProgress[p.id]
+        return Button { player.toggleOffline(p) } label: {
+            HStack(spacing: 3) {
+                if let prog {
+                    ProgressView(value: Double(prog.done), total: Double(max(prog.total, 1)))
+                        .progressViewStyle(.circular).controlSize(.mini)
+                    Text("\(prog.done)/\(prog.total)").font(.system(size: 10).monospacedDigit())
+                } else {
+                    Image(systemName: on ? "arrow.down.circle.fill" : "arrow.down.circle")
+                }
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(on ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(on ? "Плейлист збережено офлайн (натисни, щоб прибрати)" : "Зберегти плейлист офлайн")
     }
 
     private func row(_ t: LibraryTrack) -> some View {
@@ -316,6 +371,9 @@ struct AppPlayerView: View {
                     if let a = t.artist { Text(a).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 4)
+                if player.downloaded.contains(t.id) {
+                    Image(systemName: "arrow.down.circle.fill").font(.system(size: 9)).foregroundStyle(.tertiary)
+                }
                 if on && player.isPlaying {
                     Image(systemName: "waveform").font(.system(size: 10)).symbolEffect(.variableColor.iterative)
                 } else if t.duration > 0 {

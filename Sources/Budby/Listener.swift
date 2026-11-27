@@ -37,6 +37,7 @@ final class Listener {
                 if let np = self.face.nowPlaying, np.isPlaying, np.canControl { self.face.control(.toggle) }
             }
             player.onTrackChange = { [weak self] t in self?.appTrackChanged(t) }
+            player.onBoost = { [weak self] b in self?.face.climax = b }
         }
     }
 
