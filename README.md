@@ -36,6 +36,7 @@ Budby is a menu-bar music companion for macOS. A glowing robot face sits next to
 - **Remote** for YouTube or YouTube Music in Chrome-family browsers or Safari, and for the Spotify and Apple Music apps.
 - **Your week in music**: hours listened, top artists, new discoveries.
 - Ukrainian and English, switchable on the fly.
+- **Updates itself**: checks GitHub once a day and updates in one click (checksum- and signature-verified). The bundled yt-dlp updates from its official releases.
 
 ## Install
 
@@ -122,6 +123,7 @@ Tests/BudbyTests/                                       unit tests
 - **тексти пісень у такт**, таймер сну, локальна бібліотека, пульт для браузера, Spotify і Музики;
 - **підсумок тижня**;
 - **мова**: українська й англійська.
+- **оновлюється сам**: раз на добу перевіряє GitHub і оновлюється одним натисканням; yt-dlp теж оновлюється сам.
 
 **Встановлення:**
 1. Завантаж **`Budby-1.0.1.dmg`** з [Releases](../../releases).
