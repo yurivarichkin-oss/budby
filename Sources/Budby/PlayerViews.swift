@@ -35,6 +35,8 @@ struct PlayerTabs: View {
 struct ExternalPlayerView: View {
     @ObservedObject var face: FaceModel
     @EnvironmentObject var player: AppPlayer
+    @EnvironmentObject var lyrics: Lyrics
+    @AppStorage("showLyrics") private var showLyrics = false
     @State private var seekValue: Double = 0
     @State private var seeking = false
 
@@ -42,6 +44,9 @@ struct ExternalPlayerView: View {
         if let np = face.nowPlaying {
             VStack(spacing: 12) {
                 header(np)
+                if showLyrics {
+                    LyricsView(lyrics: lyrics) { face.nowPlaying?.livePosition() ?? 0 }
+                }
             }
         } else {
             VStack(spacing: 6) {
@@ -76,6 +81,7 @@ struct ExternalPlayerView: View {
                     .foregroundStyle(.tertiary)
             }
             Spacer(minLength: 0)
+            LyricsToggle()
             if let id = np.videoID {
                 let on = player.liked.contains(id)
                 ZStack {
@@ -104,6 +110,8 @@ struct ExternalPlayerView: View {
 struct AppPlayerView: View {
     @ObservedObject var player: AppPlayer
     @EnvironmentObject var local: LocalLibrary
+    @EnvironmentObject var lyrics: Lyrics
+    @AppStorage("showLyrics") private var showLyrics = false
     @State private var seekValue: Double = 0
     @State private var seeking = false
     @State private var query = ""
@@ -127,7 +135,11 @@ struct AppPlayerView: View {
         case .ready:
             VStack(spacing: 10) {
                 if let t = player.current { nowPlaying(t) }
-                library
+                if showLyrics && player.current != nil {
+                    LyricsView(lyrics: lyrics) { player.currentTime() }
+                } else {
+                    library
+                }
             }
         }
     }
@@ -157,6 +169,7 @@ struct AppPlayerView: View {
                 }
                 Spacer(minLength: 0)
                 if player.buffering { ProgressView().controlSize(.small) }
+                LyricsToggle()
                 heart(t, size: 15)
             }
         }

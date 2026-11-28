@@ -6,6 +6,8 @@ private let mint = Color(red: 0.45, green: 0.95, blue: 0.9)
 struct LocalLibraryView: View {
     @ObservedObject var local: LocalLibrary
     @ObservedObject var player: AppPlayer
+    @EnvironmentObject var lyrics: Lyrics
+    @AppStorage("showLyrics") private var showLyrics = false
     @State private var query = ""
     @State private var seekValue: Double = 0
     @State private var seeking = false
@@ -25,7 +27,11 @@ struct LocalLibraryView: View {
             } else {
                 VStack(spacing: 10) {
                     if let t = player.current, t.file != nil || !player.queue.isEmpty { nowPlaying(t) }
-                    list
+                    if showLyrics && player.current != nil {
+                        LyricsView(lyrics: lyrics) { player.currentTime() }
+                    } else {
+                        list
+                    }
                 }
             }
         }
@@ -60,6 +66,7 @@ struct LocalLibraryView: View {
                     Text(t.artist ?? "").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                LyricsToggle()
             }
         }
     }

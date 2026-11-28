@@ -117,6 +117,12 @@ final class AppPlayer: ObservableObject {
 
     func pauseForSleep() { player.pause() }
 
+    /// Точна позиція зараз (для тексту пісні).
+    func currentTime() -> Double {
+        let t = player.currentTime().seconds
+        return t.isFinite ? t : position
+    }
+
     /// Подія для коментаря робота (лайк, пропуск, перемішування…).
     var onEvent: ((Phrases.Event) -> Void)?
     /// Змінилось підсилення кульмінації 0…1 (робот «збуджується»).

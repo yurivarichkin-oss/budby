@@ -19,10 +19,13 @@ final class Listener {
 
     private let player: AppPlayer
     private var appTrack: LibraryTrack?
+    let lyrics: Lyrics
+    private var lastLine = -1
 
-    init(face: FaceModel, player: AppPlayer) {
+    init(face: FaceModel, player: AppPlayer, lyrics: Lyrics) {
         self.face = face
         self.player = player
+        self.lyrics = lyrics
         tap.onSamples = { [analyzer] x, rate in analyzer.process(x, rate: rate) }
         analyzer.onSnapshot = { [weak self] s in
             DispatchQueue.main.async { self?.update(s) }
@@ -85,6 +88,7 @@ final class Listener {
         let rhythmic = s.beatStrength > 0.15 && s.bpm > 0
 
         face.level = silent ? 0 : s.level
+        updateSinging(silent: silent)
         // лише справді сильні удари і не частіше ніж раз на ~0,3 с
         if s.punch > 0.6, s.punchTime.timeIntervalSinceReferenceDate > face.punchTime + 0.3 {
             face.punchTime = s.punchTime.timeIntervalSinceReferenceDate + tap.outputLatency + 0.02
@@ -195,6 +199,22 @@ final class Listener {
 
     private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
 
+    // MARK: - Підспівування (за таймінгом тексту пісні)
+
+    private func updateSinging(silent: Bool) {
+        let (pos, active): (Double, Bool) = MainActor.assumeIsolated {
+            if player.isPlaying { return (player.currentTime(), true) }
+            if let np = face.nowPlaying, np.isPlaying { return (np.livePosition(), true) }
+            return (0, false)
+        }
+        let on = MainActor.assumeIsolated { active && !silent && lyrics.isSinging(at: pos) }
+        face.singing += ((on ? 1 : 0) - face.singing) * 0.12
+        if on, let i = MainActor.assumeIsolated({ lyrics.index(at: pos) }), i != lastLine {
+            lastLine = i
+            face.lineStart = Date().timeIntervalSinceReferenceDate   // новий рядок — легенько піднімає голову
+        }
+    }
+
     // MARK: - Ритм дня
 
     private var musicOn: Bool { (face.nowPlaying?.isPlaying ?? false) || MainActor.assumeIsolated { player.isPlaying } }
@@ -253,6 +273,9 @@ final class Listener {
         // зовнішнє джерело заграло — Budby на паузу, показуємо вкладку «Браузер»
         if let t, t.isPlaying, newTrack {
             noteTrack(title: t.title, artist: t.artist, genre: t.genre, source: t.source)
+            MainActor.assumeIsolated {
+                lyrics.load(title: t.title, artist: t.artist, duration: t.duration, key: "ext:" + t.title + "|" + (t.artist ?? ""))
+            }
         } else if let t, newTrack == false, t.genre != nil, prev?.genre == nil, t.isPlaying {
             noteGenre(t.genre)
         }
@@ -286,6 +309,7 @@ final class Listener {
         guard let t else { return }
         trackStart = Date()
         noteTrack(title: t.title, artist: t.artist, genre: nil, source: t.file == nil ? "YouTube Music" : "Бібліотека")
+        MainActor.assumeIsolated { lyrics.load(title: t.title, artist: t.artist, duration: t.duration, key: "app:" + t.id) }
         face.trackSeed = (t.title + (t.artist ?? "")).utf8.reduce(5381) { ($0 &* 33 &+ Int($1)) & 0xFFFFFF }
         if had || playingSince != nil { reactIfFree(Reaction.newTrack, now: Date(), force: true) }
         bias = GenreBias(genre: nil)

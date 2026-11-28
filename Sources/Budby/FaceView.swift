@@ -75,6 +75,10 @@ struct FaceView: View {
         let punch = x > 0 && x < 8 ? face.punch * x * exp(1 - x) : 0
         let nod = groove * (g.nod + 0.15 * punch)
         let breathe = sin(t * (face.mood == .sleepy ? 0.9 : 1.6))
+        // підспівує: очі «дихають» із гучністю голосу, на початку рядка — легкий підйом голови
+        let sing = face.singing * live
+        let singPulse = 1 + sing * (0.12 * level - 0.04)
+        let lineLift = sing * exp(-max(0, t - face.lineStart) / 0.25)
 
         let eyeH = H * 0.58 * st.scale
         let eyeW = eyeH * 0.6
@@ -155,7 +159,7 @@ struct FaceView: View {
             .shadow(color: glow.opacity(min(1, 0.35 + 0.4 * level + 0.3 * hype)), radius: compact ? 3 : H * (0.14 + 0.12 * level + 0.1 * hype))
             .scaleEffect((1 + 0.04 * level + 0.07 * hype) * pose.scale)
             .scaleEffect(x: 1, y: face.blink && live > 0.5 ? 0.08 : 1)
-            .scaleEffect(x: pp.eyeSX, y: 1)
+            .scaleEffect(x: pp.eyeSX, y: singPulse)
             .opacity(pp.eyeAlpha)
             .offset(x: lookX * W * 0.09 + groove * g.dx * W * 0.03,
                     y: lookY * H * 0.08 + st.lift * H * live + nod * H * 0.045 + breathe * H * 0.012 * live)
@@ -176,7 +180,11 @@ struct FaceView: View {
                                  + face.cursorLook.width * (att * 3 + sus * 5)))   // ледь повертає голову до курсора
         .offset(x: groove * g.dx * (compact ? 0.8 : W * 0.025) + pose.dx * W,
                 y: nod * (compact ? 0.9 : H * 0.035) + groove * g.depth * (compact ? 0.4 : H * 0.015)
-                    + (pose.dy + pp.dy) * (compact ? H * 0.5 : H))
+                    + (pose.dy + pp.dy) * (compact ? H * 0.5 : H) - lineLift * H * 0.025)
+        .overlay(alignment: .topLeading) {
+            // «♪», що спливають, коли підспівує
+            if !compact && sing > 0.05 { SingNotes(t: t, amount: sing).offset(x: W * 0.06, y: -H * 0.05) }
+        }
         .overlay(alignment: .top) {
             // бульбашка — завжди в межах панелі (над правим оком, не вище за край), контрастна на будь-якому фоні
             let alpha = pp.bubble > 0.01 ? pp.bubble : pose.bubble
@@ -210,6 +218,24 @@ struct FaceView: View {
         return Color(red: Double(x.red + (y.red - x.red) * f),
                      green: Double(x.green + (y.green - x.green) * f),
                      blue: Double(x.blue + (y.blue - x.blue) * f))
+    }
+}
+
+/// Маленькі «♪», що спливають від робота, поки він підспівує.
+struct SingNotes: View {
+    let t: Double
+    let amount: Double
+    var body: some View {
+        ZStack {
+            ForEach(0..<3) { k in
+                let p = (t / 2.6 + Double(k) / 3).truncatingRemainder(dividingBy: 1)
+                Text(k == 1 ? "♫" : "♪")
+                    .font(.system(size: 12 + 4 * p, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.85 * sin(.pi * p) * amount))
+                    .offset(x: -14 * p + 6 * sin(t * 2 + Double(k)), y: -26 * p)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

@@ -304,6 +304,9 @@ final class FaceModel: ObservableObject {
     var trackSeed = 0
     /// Група жанрів поточного треку — від неї залежить манера рухів.
     var genreKind: GenreKind = .other
+    /// 0…1 — підспівує (звучить рядок тексту); lineStart — коли почався рядок.
+    var singing: Double = 0
+    var lineStart: Double = 0
     /// 0…1 — таймер сну: робот куняє в останню хвилину.
     var drowsy: Double = 0
     /// 0…1 — триває кульмінація (розумна гучність підсилює): робот збуджується.
