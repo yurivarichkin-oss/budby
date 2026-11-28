@@ -151,6 +151,7 @@ final class TrayController: NSObject {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.74)) { state.expanded = true }
         }
         MainActor.assumeIsolated { player.refresh(ifOlderThan: 30) }   // свіжі лайки при відкритті
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.face.panelOpened() }
         installMonitors()
         // курсор у межах панелі — робот за ним стежить (~30 разів/с)
         cursorTimer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in

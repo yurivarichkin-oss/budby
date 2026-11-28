@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if shuttingDown { return .terminateNow }
         shuttingDown = true
+        ListeningLog.shared.finish()   // поточний трек — у журнал
         face.shutdown {
             NSApp.reply(toApplicationShouldTerminate: true)
         }

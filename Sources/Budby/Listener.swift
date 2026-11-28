@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 
 /// Слухає системний звук і керує настроєм робота.
@@ -49,6 +50,8 @@ final class Listener {
 
     func start() {
         nowPlaying.start()
+        // ритм дня: нічне позіхання, засинання, коли Mac довго без руху, «о, ти повернувся!»
+        rhythmTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.dayRhythm() }
         do {
             try tap.start()
             face.listenState = .listening
@@ -65,6 +68,9 @@ final class Listener {
 
     // MARK: - Від звуку до настрою
 
+    private var rhythmTimer: Timer?
+    private var idleSlept = false
+    private var lastHabit = ""
     private var lastBeatTime = Date.distantPast
     private var energy = 0.3
     private var trackStart = Date()
@@ -149,11 +155,16 @@ final class Listener {
             let quiet = now.timeIntervalSince(silentSince!)
             if quiet > 0.7, let since = playingSince, silentSince!.timeIntervalSince(since) > 4 {
                 playingSince = nil
+                ListeningLog.shared.finish()
                 reactIfFree(Reaction.paused, now: now)
             }
             // засинає після 40 с тиші — якщо його щойно не розбудили й курсор не поруч
             let awake = Date().timeIntervalSinceReferenceDate < face.awakeUntil
-            if quiet > 40 && !awake { face.setMood(.sleepy) } else if quiet > 2.5 && face.mood != .sleepy { face.setMood(.idle) }
+            if quiet > 40 && !awake { face.setMood(.sleepy) } else if quiet > 2.5 && face.mood != .sleepy {
+                // вранці бадьорий: замість спокою — радісний
+                let h = Calendar.current.component(.hour, from: Date())
+                face.setMood((6..<11).contains(h) ? .happy : .idle)
+            }
             if quiet > 2.5 { energy = 0.3 }
             return
         }
@@ -184,12 +195,67 @@ final class Listener {
 
     private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
 
+    // MARK: - Ритм дня
+
+    private var musicOn: Bool { (face.nowPlaying?.isPlaying ?? false) || MainActor.assumeIsolated { player.isPlaying } }
+
+    private func dayRhythm() {
+        let h = Calendar.current.component(.hour, from: Date())
+        // скільки секунд Mac без руху (миша, клавіатура)
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        if idle > 300, !musicOn, face.power == .on {
+            if face.mood != .sleepy { face.setMood(.sleepy) }
+            idleSlept = true
+        } else if idleSlept, idle < 5 {
+            idleSlept = false
+            if face.mood == .sleepy {
+                face.setMood(.idle)
+                face.react(.wakeUp)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { [weak self] in self?.face.comment(.welcomeBack, chance: 0.8) }
+            }
+        }
+        // пізно вночі інколи позіхає (не під час музики)
+        if (h >= 23 || h < 5), !musicOn, face.reaction == nil, face.power == .on, face.mood != .sleepy,
+           Double.random(in: 0..<1) < 0.08 {
+            face.react(.yawn)
+        }
+    }
+
+    // MARK: - Звички
+
+    /// Новий трек: у журнал, і, можливо, коментар про звичку.
+    private func noteTrack(title: String, artist: String?, genre: String?, source: String) {
+        ListeningLog.shared.started(title: title, artist: artist, genre: genre, source: source)
+        let n = ListeningLog.shared.timesToday(title, artist)
+        if n >= 3 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.face.comment(.repeatToday(n), chance: 0.75) }
+        }
+    }
+
+    /// Жанр став відомий — якщо це твоя звичка в цю частину доби, інколи підмічає.
+    private func noteGenre(_ g: String?) {
+        ListeningLog.shared.updateGenre(g)
+        guard let g, g == ListeningLog.shared.habitGenre() else { return }
+        let part = ListeningLog.part(Date())
+        let key = "\(Calendar.current.startOfDay(for: Date()))|\(part.rawValue)|\(g)"
+        guard key != lastHabit else { return }
+        lastHabit = key
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            self?.face.comment(.habit(part.rawValue, g), chance: 0.5)
+        }
+    }
+
     /// Новий трек: швидше «забуваємо» попередній і враховуємо жанр.
     private func trackChanged(_ t: NowPlayingTrack?) {
         let prev = face.nowPlaying
         let newTrack = t != nil && (t?.title != prev?.title || t?.artist != prev?.artist)
         face.nowPlaying = t
         // зовнішнє джерело заграло — Budby на паузу, показуємо вкладку «Браузер»
+        if let t, t.isPlaying, newTrack {
+            noteTrack(title: t.title, artist: t.artist, genre: t.genre, source: t.source)
+        } else if let t, newTrack == false, t.genre != nil, prev?.genre == nil, t.isPlaying {
+            noteGenre(t.genre)
+        }
         if let t, t.isPlaying, newTrack || prev?.isPlaying != true {
             face.show(t.appPlayer == "Spotify" ? .spotify : .browser)
             MainActor.assumeIsolated { player.pauseForExternal() }
@@ -219,6 +285,7 @@ final class Listener {
         appTrack = t
         guard let t else { return }
         trackStart = Date()
+        noteTrack(title: t.title, artist: t.artist, genre: nil, source: t.file == nil ? "YouTube Music" : "Бібліотека")
         face.trackSeed = (t.title + (t.artist ?? "")).utf8.reduce(5381) { ($0 &* 33 &+ Int($1)) & 0xFFFFFF }
         if had || playingSince != nil { reactIfFree(Reaction.newTrack, now: Date(), force: true) }
         bias = GenreBias(genre: nil)
@@ -228,6 +295,7 @@ final class Listener {
             guard self.appTrack?.id == t.id else { return }
             self.bias = GenreBias(genre: g)
             self.face.genreKind = self.bias.kind
+            self.noteGenre(g)
         }
     }
 

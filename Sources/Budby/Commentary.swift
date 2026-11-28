@@ -24,6 +24,7 @@ enum Phrases {
         case like, unlike, quickSkip, shuffleOn, shuffleOff, repeatOne, repeatAll
         case louder, quieter, offline, settings, search, connected, moodPicked(MixMood), smartVolumeOn, pausedAtClimax
         case sleepTimer, goodNight
+        case repeatToday(Int), habit(String, String), friday, welcomeBack, weeklyReady, morning
     }
 
     static func line(for e: Event) -> String {
@@ -50,6 +51,12 @@ enum Phrases {
             case .sad: ["буває… я поруч", "посумуємо разом", "тихо й щиро"]
             }
         case .smartVolumeOn: ["кульмінації — на максимум", "відчуєш момент"]
+        case .repeatToday(let n): ["\(n)-й раз за день — любов?", "знову він? розумію", "\(n) рази сьогодні! хіт", "цей трек тобі явно в серці"]
+        case .habit(let part, let genre): ["знову твій \(part) \(genre.lowercased())", "о, \(part) \(genre.lowercased()) — класика", "впізнаю твій \(part) вайб"]
+        case .friday: ["вихідні!", "п'ятниця! качаємо?", "нарешті п'ятниця", "тиждень позаду — музику!"]
+        case .welcomeBack: ["о, ти повернувся!", "я тут чекав", "з поверненням!", "скучив уже"]
+        case .weeklyReady: ["твій тиждень у музиці готовий — ⚙️ → Budby", "глянь підсумок тижня в налаштуваннях"]
+        case .morning: ["бадьорого ранку!", "ранок — музика — кава", "прокидаємось!"]
         case .sleepTimer: ["добре, приспатиму музику", "заколисаю тебе", "засинаємо разом?", "тихенько вимкну"]
         case .goodNight: ["надобраніч", "солодких снів", "спи, я теж", "бувай до ранку", "тсс… сплю"]
         case .pausedAtClimax: ["ей!", "на самому піку?!", "серйозно?!", "аррр!", "ну навіщо?!", "це ж найкраще місце!"]

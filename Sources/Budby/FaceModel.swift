@@ -213,6 +213,22 @@ final class FaceModel: ObservableObject {
         react(.comment)
     }
 
+    /// Панель відкрили: п'ятниця ввечері, понеділок (підсумок тижня), ранок — раз на день.
+    func panelOpened() {
+        let cal = Calendar.current, now = Date()
+        let day = cal.startOfDay(for: now).timeIntervalSince1970
+        let wd = cal.component(.weekday, from: now), h = cal.component(.hour, from: now)
+        func once(_ key: String) -> Bool {
+            let d = UserDefaults.standard
+            guard d.double(forKey: key) < day else { return false }
+            d.set(day, forKey: key)
+            return true
+        }
+        if wd == 6, (17..<24).contains(h), once("saidFriday") { comment(.friday, force: true) }
+        else if wd == 2, ListeningLog.shared.week().tracks > 5, once("saidWeekly") { comment(.weeklyReady, force: true) }
+        else if (6..<11).contains(h), once("saidMorning") { comment(.morning, chance: 0.6) }
+    }
+
     /// Дуже злий: поставили на паузу саме на кульмінації.
     func getAngry() {
         guard power == .on else { return }

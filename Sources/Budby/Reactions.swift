@@ -41,6 +41,8 @@ enum Reaction: CaseIterable {
     case comment
     // поставили на паузу саме на кульмінації — дуже злий
     case angry
+    // пізно вночі — позіхає
+    case yawn
 
     static let newTrack: [Reaction] = [.whoa, .whoa, .curious, .hmm, .yes]
     static let paused: [Reaction] = [.huh, .freeze, .aww]
@@ -63,6 +65,7 @@ enum Reaction: CaseIterable {
         case .areYouOk: "ти в нормі?"
         case .wakeUp: "а? що?"
         case .comment, .angry: nil   // текст — у FaceModel.commentText
+        case .yawn: "аааа-ххх…"
         case .peek: "ще хвилинку…"
         }
     }
@@ -183,6 +186,17 @@ enum Reaction: CaseIterable {
                 (1.86, Pose(tilt: 9, scale: 1.16, lid: 0.95, droop: 0.35, mute: 1, bubble: 1)),
                 (1.96, Pose(tilt: 9, scale: 1.16, droop: 0.35, mute: 1, bubble: 1)),
                 (2.6, Pose(tilt: 6, scale: 1.08, droop: 0.2, mute: 0.8, bubble: 0.3)),
+                (3.0, Pose()),
+            ]
+        case .yawn:   // повільно примружується, голова відкидається назад, потім кліпає
+            return [
+                (0, Pose(mute: 1)),
+                (0.5, Pose(dy: -0.02, tilt: -3, lid: 0.55, mute: 1)),
+                (1.3, Pose(dy: -0.05, tilt: -5, scale: 1.06, lid: 0.95, mute: 1, bubble: 1)),
+                (2.0, Pose(dy: -0.04, tilt: -4, scale: 1.04, lid: 0.9, mute: 1, bubble: 1)),
+                (2.35, Pose(lid: 0.3, mute: 0.8, bubble: 0.3)),
+                (2.45, Pose(lid: 0.95, mute: 0.8)),
+                (2.6, Pose(lid: 0.2, mute: 0.5)),
                 (3.0, Pose()),
             ]
         case .angry:   // насупився, почервонів, затрусив головою — і поволі відходить
