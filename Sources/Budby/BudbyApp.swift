@@ -17,12 +17,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spotify = SpotifyLibrary()
         local = LocalLibrary()
         sleep = SleepTimer(face: face, player: player)
+        lyrics = Lyrics()   // до панелі й слухача — обидва ним користуються
         tray = TrayController(face: face, player: player, spotify: spotify, local: local, sleep: sleep, lyrics: lyrics)
         // перший запуск — після пробудження робот сам показує, звідки слухати музику
         if !UserDefaults.standard.bool(forKey: "onboarded") {
             DispatchQueue.main.asyncAfter(deadline: .now() + PowerPose.bootDuration + 0.3) { [weak self] in self?.tray?.show() }
         }
-        lyrics = Lyrics()
         listener = Listener(face: face, player: player, lyrics: lyrics)
         listener?.start()
     }
