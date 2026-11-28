@@ -37,11 +37,28 @@ Budby is a menu-bar music companion for macOS. A glowing robot face sits next to
 - **Your week in music**: hours listened, top artists, new discoveries.
 - Ukrainian and English, switchable on the fly.
 
+## Install
+
+1. Download **`Budby-1.0.0.dmg`** from [Releases](../../releases).
+2. Open it and **drag Budby onto Applications**.
+3. Open Budby from Applications. Budby is free and isn't signed with a paid Apple Developer ID, so the first time macOS says it *can't verify the developer*. That's expected:
+   - click **Done** (don't move it to the Bin);
+   - open **System Settings → Privacy & Security**, scroll down to *"Budby" was blocked…* and click **Open Anyway**, then confirm with your password or Touch ID;
+   - or run it in Terminal once: `xattr -dr com.apple.quarantine /Applications/Budby.app`.
+4. The robot wakes up in the menu bar next to the clock and asks where you listen to music.
+5. Allow what macOS asks for:
+   - **record system audio**: Budby only analyzes it in memory, nothing is recorded;
+   - **control your browser**: to see which track is playing.
+6. For tracks from Chrome: **View → Developer → Allow JavaScript from Apple Events**.
+
+yt-dlp is bundled, so there's nothing else to install. If you already have a newer `yt-dlp` from Homebrew, Budby uses that.
+To uninstall, quit Budby (right-click the robot → Quit) and move it to the Bin. Your data is in `~/Library/Application Support/Budby`.
+
 ## Requirements
 
 - macOS 26 or later (Liquid Glass)
 - Xcode 26+ or Swift 6 toolchain to build
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) for YouTube Music, for example `brew install yt-dlp`
+- To build from source: [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`brew install yt-dlp`); release builds bundle it
 - To see the browser track: in Chrome, **View → Developer → Allow JavaScript from Apple Events**
 
 ## Build and run
@@ -49,6 +66,7 @@ Budby is a menu-bar music companion for macOS. A glowing robot face sits next to
 ```sh
 ./scripts/setup_signing.sh   # once: a local signing certificate, so macOS keeps permissions across rebuilds
 ./scripts/run.sh             # builds build/Budby.app, signs it, launches it and checks it stays alive
+./scripts/build_release.sh   # universal release: bundles yt-dlp (checksum-verified) → dist/Budby-<version>.dmg
 swift test                   # unit tests: audio analysis, motion, lyrics, localization, habits…
 swift scripts/make_icon.swift  # re-render the app icon
 ```
@@ -105,7 +123,22 @@ Tests/BudbyTests/                                       unit tests
 - **підсумок тижня**;
 - **мова**: українська й англійська.
 
-**Збирання:** `./scripts/setup_signing.sh` (один раз), потім `./scripts/run.sh`. Тести запускаються командою `swift test`. Потрібні macOS 26+ і yt-dlp.
+**Встановлення:**
+1. Завантаж **`Budby-1.0.0.dmg`** з [Releases](../../releases).
+2. Відкрий його й **перетягни Budby у «Програми»**.
+3. Запусти Budby з «Програм». Budby безкоштовний і не підписаний платним сертифікатом Apple, тож першого разу macOS скаже, що *не може перевірити розробника*. Так і має бути:
+   - натисни **«Готово»** (не переміщуй у Смітник);
+   - відкрий **Параметри → Конфіденційність і безпека**, прокрути до *«Budby» заблоковано…* і натисни **«Все одно відкрити»**, потім підтверди паролем або Touch ID;
+   - або один раз виконай у Терміналі: `xattr -dr com.apple.quarantine /Applications/Budby.app`.
+4. Робот прокинеться в рядку меню біля годинника й спитає, звідки слухаємо музику.
+5. Дозволь те, що попросить macOS:
+   - **запис аудіо системи**: Budby лише аналізує звук у пам'яті, нічого не записує;
+   - **керування браузером**: щоб бачити, який трек грає.
+6. Для треків із Chrome: **«Перегляд» → «Для розробників» → «Дозволити JavaScript від подій Apple»**.
+
+yt-dlp уже всередині, нічого додатково ставити не треба. Видалити Budby: правий клік на робота → «Вийти», потім перетягни Budby у Смітник. Дані лежать у `~/Library/Application Support/Budby`.
+
+**Збирання з коду:** `./scripts/setup_signing.sh` (один раз), потім `./scripts/run.sh`. Тести запускаються командою `swift test`. Потрібні macOS 26+ і yt-dlp.
 
 **Приватність:** усе зберігається локально. Назовні йдуть лише запити до YouTube Music, LRCLIB (тексти) та iTunes Search (жанр). Для пошуку тексту й жанру надсилаються лише назва треку і виконавець.
 

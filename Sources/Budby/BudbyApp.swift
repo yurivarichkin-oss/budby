@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Self.migrateFromBuddy()
+        DispatchQueue.global(qos: .utility).async { _ = YTDLP.ensureInstalled }   // вкладений yt-dlp — у теку підтримки
         face.boot()   // пробудження робота
         player = AppPlayer()
         spotify = SpotifyLibrary()

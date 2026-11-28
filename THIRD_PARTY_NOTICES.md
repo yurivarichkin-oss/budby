@@ -1,6 +1,6 @@
 # Third-party notices
 
-Budby talks to the following tools and services. None of them is bundled with the source code.
+Budby talks to the following tools and services. Release builds (the DMG) bundle the official yt-dlp macOS build, verified against its published SHA-256 checksums. The source code bundles nothing.
 
 | Component | Used for | Terms |
 |---|---|---|

@@ -34,21 +34,43 @@ enum YTDLP {
         .appendingPathComponent("Library/Application Support/Budby")
     private static var cookiesFile: URL { supportDir.appendingPathComponent("cookies.txt") }
 
-    /// Де шукати yt-dlp: усередині застосунку, у теці підтримки, Homebrew, venv TapeSync (розробка).
+    /// Де шукати yt-dlp: копія, вкладена в Budby (у теці підтримки), Homebrew (якщо свіжіший у користувача),
+    /// venv TapeSync (розробка).
     static var binary: URL? {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let candidates = [
-            Bundle.main.resourceURL?.appendingPathComponent("yt-dlp"),
-            supportDir.appendingPathComponent("bin/yt-dlp"),
+            supportDir.appendingPathComponent("yt-dlp/yt-dlp_macos"),
             URL(fileURLWithPath: "/opt/homebrew/bin/yt-dlp"),
             URL(fileURLWithPath: "/usr/local/bin/yt-dlp"),
             home.appendingPathComponent("Projects/tapesync/venv/bin/yt-dlp"),
         ]
-        return candidates.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+        return candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
+
+    /// yt-dlp, вкладений у Budby.app, — копіюємо в теку підтримки (якщо його версія новіша) і знімаємо
+    /// позначку «завантажено з інтернету»: тоді macOS не питає про кожен його внутрішній файл.
+    /// Рівно один раз і потокобезпечно (статичні let у Swift ініціалізуються ліниво й атомарно).
+    static let ensureInstalled: Void = installBundled()
+
+    private static func installBundled() {
+        let fm = FileManager.default
+        guard let src = Bundle.main.resourceURL?.appendingPathComponent("yt-dlp"),
+              fm.fileExists(atPath: src.appendingPathComponent("yt-dlp_macos").path) else { return }
+        let dst = supportDir.appendingPathComponent("yt-dlp")
+        let version = { (dir: URL) in try? String(contentsOf: dir.appendingPathComponent("VERSION"), encoding: .utf8) }
+        guard version(src) != version(dst) else { return }
+        try? fm.createDirectory(at: supportDir, withIntermediateDirectories: true)
+        try? fm.removeItem(at: dst)
+        guard (try? fm.copyItem(at: src, to: dst)) != nil else { return }
+        if let e = fm.enumerator(atPath: dst.path) {
+            removexattr(dst.path, "com.apple.quarantine", 0)
+            for case let rel as String in e { removexattr(dst.appendingPathComponent(rel).path, "com.apple.quarantine", 0) }
+        }
     }
 
     /// Запуск yt-dlp; повертає stdout.
     static func run(_ args: [String]) async throws -> Data {
+        _ = ensureInstalled   // перший виклик дочекається копіювання вкладеного yt-dlp
         guard let bin = binary else { throw Failure.notFound }
         return try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
