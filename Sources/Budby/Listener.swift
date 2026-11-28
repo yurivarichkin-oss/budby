@@ -15,6 +15,8 @@ final class Listener {
     private var candidate: Mood = .idle
     private var candidateSince = Date()
     private var playingSince: Date?
+    /// Відколи тиша (для рідшого опитування браузера); читається з черги опитування.
+    private(set) var quietSince: Date?
     private var lastReaction = Date.distantPast
 
     private let player: AppPlayer
@@ -31,6 +33,10 @@ final class Listener {
             DispatchQueue.main.async { self?.update(s) }
         }
         nowPlaying.onChange = { [weak self] t in self?.trackChanged(t) }
+        nowPlaying.isQuiet = { [weak self] in
+            guard let since = self?.quietSince else { return false }
+            return Date().timeIntervalSince(since) > 15
+        }
         nowPlaying.onHint = { [weak self] h in self?.face.nowPlayingHint = h }
         face.sendCommand = { [nowPlaying] cmd in nowPlaying.send(cmd) }
         // заграло в Budby — браузер на паузу, показуємо вкладку «Budby»
@@ -145,6 +151,7 @@ final class Listener {
             }
         }
 
+        quietSince = silent ? (quietSince ?? now) : nil   // для рідшого опитування браузера — завжди, не лише в авто
         guard face.auto else { return }
 
         // тиша: коротка сценка «пауза», далі спокій, згодом сон

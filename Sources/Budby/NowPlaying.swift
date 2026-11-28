@@ -71,6 +71,9 @@ enum BrowserCommand {
 /// Без приватних API — лише AppleScript (macOS один раз попросить дозвіл).
 final class NowPlaying {
     var onChange: ((NowPlayingTrack?) -> Void)?
+    /// Довго тиша (від аналізатора звуку) — тоді опитуємо рідше: кожен запит — окремий процес osascript.
+    var isQuiet: () -> Bool = { false }
+    private var tick = 0
     /// Підказка користувачу, якщо браузер не дає прочитати трек.
     var onHint: ((String?) -> Void)?
 
@@ -95,7 +98,13 @@ final class NowPlaying {
     func start() {
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now() + 1, repeating: 2)
-        t.setEventHandler { [weak self] in self?.poll() }
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.tick += 1
+            // тиша і нічого не грає — раз на 6 с замість 2
+            if self.current == nil, self.isQuiet(), self.tick % 3 != 0 { return }
+            self.poll()
+        }
         t.resume()
         timer = t
     }
