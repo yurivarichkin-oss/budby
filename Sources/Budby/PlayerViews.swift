@@ -12,7 +12,7 @@ struct PlayerTabs: View {
             PillPicker(face.availableTabs, selection: $face.playerTab, height: 28) { t in
                 switch t {
                 case .app: face.youtubeConnected ? Label("YouTube", systemImage: "play.circle")
-                                                 : Label("Бібліотека", systemImage: "music.note.house")
+                                                 : Label(L("Бібліотека"), systemImage: "music.note.house")
                 case .spotify: Label("Spotify", systemImage: "dot.radiowaves.right")
                 case .browser: Label(browserTitle, systemImage: browserTitle == "Spotify" ? "dot.radiowaves.right" : "globe")
                 }
@@ -24,9 +24,9 @@ struct PlayerTabs: View {
     /// Вкладка «Браузер» показує й Музику, і Spotify-пульт (якщо Spotify не під'єднаний окремо).
     private var browserTitle: String {
         switch face.nowPlaying?.appPlayer {
-        case "Music": "Музика"
+        case "Music": L("Музика")
         case "Spotify" where !face.availableTabs.contains(.spotify): "Spotify"
-        default: "Браузер"
+        default: L("Браузер")
         }
     }
 }
@@ -51,8 +51,8 @@ struct ExternalPlayerView: View {
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "music.note.house").font(.system(size: 26)).foregroundStyle(.tertiary)
-                Text("Нічого не грає").font(.system(size: 15, weight: .semibold, design: .rounded))
-                Text(face.nowPlayingHint ?? "Увімкни музику в браузері, Spotify чи Музиці — послухаємо разом")
+                Text(L("Нічого не грає")).font(.system(size: 15, weight: .semibold, design: .rounded))
+                Text(face.nowPlayingHint ?? L("Увімкни музику в браузері, Spotify чи Музиці — послухаємо разом"))
                     .font(.system(size: 11))
                     .foregroundStyle(face.nowPlayingHint == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                     .multilineTextAlignment(.center)
@@ -95,7 +95,7 @@ struct ExternalPlayerView: View {
                 .frame(width: 30, height: 30)
                 .contentShape(Circle())
                 .onTapGesture { player.toggleLike(np) }
-                .help(on ? "Прибрати з вподобаних" : "Вподобати в YouTube Music")
+                .help(on ? L("Прибрати з вподобаних") : L("Вподобати в YouTube Music"))
             }
         }
     }
@@ -125,12 +125,12 @@ struct AppPlayerView: View {
         case .disconnected:
             LocalLibraryView(local: local, player: player)
         case .connecting:
-            message("arrow.triangle.2.circlepath", "Під'єднуюсь…", "Беру твою бібліотеку з YouTube Music") {
+            message("arrow.triangle.2.circlepath", L("Під'єднуюсь…"), L("Беру твою бібліотеку з YouTube Music")) {
                 ProgressView().controlSize(.small)
             }
         case .failed(let msg):
-            message("exclamationmark.triangle", "Щось пішло не так", msg) {
-                Button("Спробувати знову") { player.connect() }.buttonStyle(.glass)
+            message("exclamationmark.triangle", L("Щось пішло не так"), msg) {
+                Button(L("Спробувати знову")) { player.connect() }.buttonStyle(.glass)
             }
         case .ready:
             VStack(spacing: 10) {
@@ -181,9 +181,9 @@ struct AppPlayerView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Menu {
-                    ForEach(player.playlists) { p in Button(p.title) { player.select(p) } }
+                    ForEach(player.playlists) { p in Button(L(p.title)) { player.select(p) } }
                 } label: {
-                    Label(player.selectedPlaylist?.title ?? "Плейлист", systemImage: "music.note.list")
+                    Label(player.selectedPlaylist.map { L($0.title) } ?? L("Плейлист"), systemImage: "music.note.list")
                         .font(.system(size: 12, weight: .semibold))
                         .frame(minHeight: 28)
                         .contentShape(Rectangle())
@@ -192,11 +192,11 @@ struct AppPlayerView: View {
                 .fixedSize()
                 Spacer()
                 if player.offlineMode {
-                    Label("офлайн", systemImage: "wifi.slash").font(.system(size: 10)).foregroundStyle(.orange)
+                    Label(L("офлайн"), systemImage: "wifi.slash").font(.system(size: 10)).foregroundStyle(.orange)
                 }
                 if player.loadingTracks { ProgressView().controlSize(.mini) }
                 else {
-                    Text("\(player.tracks.count) треків")
+                    Text(L("%@ треків", "\(player.tracks.count)"))
                         .font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
                 }
                 Button { player.refresh() } label: {
@@ -209,12 +209,12 @@ struct AppPlayerView: View {
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.budby)
-                .help("Оновити плейлист")
+                .help(L("Оновити плейлист"))
                 if let p = player.selectedPlaylist { offlineButton(p) }
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
-                TextField("Пошук у бібліотеці та YouTube Music", text: $query)
+                TextField(L("Пошук у бібліотеці та YouTube Music"), text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .onSubmit { player.searchOnline(query) }   // Enter — шукати всюди
@@ -273,32 +273,32 @@ struct AppPlayerView: View {
             .frame(minWidth: 28, minHeight: 28)
         }
         .buttonStyle(.budby)
-        .help(on ? "Плейлист збережено офлайн (натисни, щоб прибрати)" : "Зберегти плейлист офлайн")
+        .help(on ? L("Плейлист збережено офлайн (натисни, щоб прибрати)") : L("Зберегти плейлист офлайн"))
     }
 
     /// Результати пошуку: спершу бібліотека, далі YouTube Music.
     @ViewBuilder private var searchResults: some View {
         let local = shown
         if !local.isEmpty {
-            section("У бібліотеці", local.count)
+            section(L("У бібліотеці"), local.count)
             ForEach(local) { t in row(t, in: local).id("l-" + t.id) }
         }
         let onlineFresh = player.onlineQuery == query.trimmingCharacters(in: .whitespaces)
         if player.searchingOnline {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Шукаю в YouTube Music…").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L("Шукаю в YouTube Music…")).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.vertical, 10)
         } else if onlineFresh && !player.online.isEmpty {
             section("YouTube Music", player.online.count)
             ForEach(player.online) { t in row(t, in: player.online, showHeart: true).id("o-" + t.id) }
         } else if onlineFresh {
-            Text(local.isEmpty ? "Нічого не знайдено" : "У YouTube Music нічого більше")
+            Text(local.isEmpty ? L("Нічого не знайдено") : L("У YouTube Music нічого більше"))
                 .font(.system(size: 11)).foregroundStyle(.tertiary).padding(.vertical, 10)
         } else {
             Button { player.searchOnline(query) } label: {
-                Label("Шукати в YouTube Music", systemImage: "magnifyingglass")
+                Label(L("Шукати в YouTube Music"), systemImage: "magnifyingglass")
                     .font(.system(size: 11, weight: .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 6)
             }
@@ -329,7 +329,7 @@ struct AppPlayerView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.budby)
-        .help(on ? "Прибрати з вподобаних" : "Вподобати в YouTube Music")
+        .help(on ? L("Прибрати з вподобаних") : L("Вподобати в YouTube Music"))
     }
 
     private func row(_ t: LibraryTrack, in list: [LibraryTrack], showHeart: Bool = false) -> some View {
@@ -361,8 +361,8 @@ struct AppPlayerView: View {
         }
         .opacity(player.offlineOnly && !player.downloaded.contains(t.id) ? 0.35 : 1)
         .contextMenu {
-            Button(player.isLiked(t) ? "Прибрати з вподобаних" : "Вподобати") { player.toggleLike(t) }
-            Button(player.isSingle(t) ? "Прибрати з офлайну" : "Зберегти офлайн") { player.toggleSingle(t) }
+            Button(player.isLiked(t) ? L("Прибрати з вподобаних") : L("Вподобати")) { player.toggleLike(t) }
+            Button(player.isSingle(t) ? L("Прибрати з офлайну") : L("Зберегти офлайн")) { player.toggleSingle(t) }
         }
     }
 }
@@ -452,7 +452,7 @@ struct MiniPlayer: View {
         let (title, artist, art): (String, String?, URL?) = switch source {
         case .app: (player.current?.title ?? "", player.current?.artist, player.current?.thumbnail)
         case .external: (face.nowPlaying?.title ?? "", face.nowPlaying?.artist, face.nowPlaying?.artwork)
-        case .none: ("Нічого не грає", player.state == .ready ? "▶ — увімкнути твою музику" : nil, nil)
+        case .none: (L("Нічого не грає"), player.state == .ready ? L("▶ — увімкнути твою музику") : nil, nil)
         }
         HStack(spacing: 8) {
             Artwork(url: art, size: 34)
@@ -522,7 +522,7 @@ struct VolumeBar: View {
                 .frame(width: 26, height: 26)
                 .contentShape(Circle())
                 .onTapGesture { player.smartVolume.toggle() }
-                .help(player.smartVolume ? "Розумна гучність увімкнена: кульмінації трохи гучніші" : "Розумна гучність вимкнена")
+                .help(player.smartVolume ? L("Розумна гучність увімкнена: кульмінації трохи гучніші") : L("Розумна гучність вимкнена"))
             }
         } else if let np = externalTrack {
             row($external, range: 0...100, editing: { e in
@@ -546,9 +546,9 @@ struct VolumeBar: View {
     /// 🌙 Таймер сну: скільки лишилось — поруч із місяцем.
     private var sleepMenu: some View {
         Menu {
-            ForEach([15, 30, 45, 60, 90], id: \.self) { m in Button("\(m) хв") { sleep.set(minutes: m) } }
-            Button("Після цього треку") { sleep.setAfterTrack() }
-            if sleep.isActive { Divider(); Button("Вимкнути таймер") { sleep.cancel() } }
+            ForEach([15, 30, 45, 60, 90], id: \.self) { m in Button(L("%@ хв", "\(m)")) { sleep.set(minutes: m) } }
+            Button(L("Після цього треку")) { sleep.setAfterTrack() }
+            if sleep.isActive { Divider(); Button(L("Вимкнути таймер")) { sleep.cancel() } }
         } label: {
             HStack(spacing: 3) {
                 Image(systemName: sleep.isActive ? "moon.zzz.fill" : "moon.zzz")
@@ -562,7 +562,7 @@ struct VolumeBar: View {
             .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help(sleep.isActive ? "Таймер сну увімкнено" : "Таймер сну")
+        .help(sleep.isActive ? L("Таймер сну увімкнено") : L("Таймер сну"))
     }
 
     private func row<Extra: View>(_ value: Binding<Double>, range: ClosedRange<Double>,
@@ -610,14 +610,14 @@ struct TransportBar: View {
                 .overlay(alignment: .top) { climaxMarks }
             }
             HStack(spacing: 18) {
-                icon("shuffle", 12, on: player.shuffle, help: player.shuffle ? "Перемішування увімкнено" : "Перемішати") {
+                icon("shuffle", 12, on: player.shuffle, help: player.shuffle ? L("Перемішування увімкнено") : L("Перемішати")) {
                     player.shuffle.toggle()
                 }
                 icon("backward.fill", 17) { player.previous() }
                 bigPlay(player.isPlaying) { player.toggle() }
                 icon("forward.fill", 17) { player.next() }
                 icon(player.repeatMode == .one ? "repeat.1" : "repeat", 12, on: player.repeatMode != .off,
-                     help: player.repeatMode == .off ? "Без повтору" : player.repeatMode == .all ? "Повтор плейлиста" : "Повтор треку") {
+                     help: player.repeatMode == .off ? L("Без повтору") : player.repeatMode == .all ? L("Повтор плейлиста") : L("Повтор треку")) {
                     player.cycleRepeat()
                 }
             }

@@ -89,7 +89,7 @@ final class ListeningLog {
             .sorted { $0.value > $1.value }.prefix(3).map { ($0.key, $0.value) }
         let genre = Dictionary(grouping: w.compactMap(\.genre), by: { $0 }).mapValues(\.count).max { $0.value < $1.value }?.key
         let f = DateFormatter()
-        f.locale = Locale(identifier: "uk_UA")
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "uk_UA")
         f.dateFormat = "EEEE"
         let day = Dictionary(grouping: w, by: { f.string(from: $0.at) }).mapValues { $0.reduce(0) { $0 + $1.seconds } }
             .max { $0.value < $1.value }?.key

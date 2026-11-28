@@ -29,9 +29,9 @@ final class SpotifyAuth {
         case noClientID, cancelled, http(Int, String)
         var errorDescription: String? {
             switch self {
-            case .noClientID: "Спершу додай Client ID застосунку Spotify."
-            case .cancelled: "Вхід скасовано."
-            case let .http(code, msg): "Spotify відповів помилкою \(code): \(msg)"
+            case .noClientID: L("Спершу додай Client ID застосунку Spotify.")
+            case .cancelled: L("Вхід скасовано.")
+            case let .http(code, msg): L("Spotify відповів помилкою %@: %@", "\(code)", "\(msg)")
             }
         }
     }
@@ -95,7 +95,7 @@ final class SpotifyAuth {
         let (data, resp) = try await URLSession.shared.data(for: req)
         let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         guard (resp as? HTTPURLResponse)?.statusCode == 200, let access = json["access_token"] as? String else {
-            throw Failure.http((resp as? HTTPURLResponse)?.statusCode ?? 0, json["error_description"] as? String ?? "вхід не вдався")
+            throw Failure.http((resp as? HTTPURLResponse)?.statusCode ?? 0, json["error_description"] as? String ?? L("вхід не вдався"))
         }
         accessToken = access
         expiresAt = Date().addingTimeInterval((json["expires_in"] as? Double ?? 3600) - 60)

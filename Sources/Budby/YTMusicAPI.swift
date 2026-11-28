@@ -11,8 +11,8 @@ enum YTMusicAPI {
         case notSignedIn, http(Int)
         var errorDescription: String? {
             switch self {
-            case .notSignedIn: "Нема входу в YouTube Music — перепідключи його в Budby."
-            case .http(let c): "YouTube Music відповів помилкою \(c)."
+            case .notSignedIn: L("Нема входу в YouTube Music — перепідключи його в Budby.")
+            case .http(let c): L("YouTube Music відповів помилкою %@.", "\(c)")
             }
         }
     }

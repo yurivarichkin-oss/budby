@@ -54,7 +54,7 @@ struct CloseButton: View {
         .glassEffect(.regular.interactive(), in: .circle)
         .contentShape(Circle())
         .onTapGesture(perform: action)
-        .help("Закрити")
+        .help(L("Закрити"))
     }
 }
 

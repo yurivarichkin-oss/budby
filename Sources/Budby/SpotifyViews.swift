@@ -14,16 +14,16 @@ struct SpotifyView: View {
         case .remote: remote
         case .needsClientID: setup
         case .disconnected:
-            message("Spotify", "Під'єднай Spotify — побачиш свої плейлисти й зможеш шукати по всьому Spotify. Грає застосунок Spotify, а Budby ним керує.") {
-                Button("Увійти в Spotify") { lib.connect() }.buttonStyle(.glassProminent)
+            message("Spotify", L("Під'єднай Spotify — побачиш свої плейлисти й зможеш шукати по всьому Spotify. Грає застосунок Spotify, а Budby ним керує.")) {
+                Button(L("Увійти в Spotify")) { lib.connect() }.buttonStyle(.glassProminent)
             }
         case .connecting:
-            message("Під'єднуюсь…", "Підтвердь вхід на сторінці Spotify у браузері") { ProgressView().controlSize(.small) }
+            message(L("Під'єднуюсь…"), L("Підтвердь вхід на сторінці Spotify у браузері")) { ProgressView().controlSize(.small) }
         case .failed(let msg):
-            message("Щось пішло не так", msg) {
+            message(L("Щось пішло не так"), msg) {
                 HStack {
-                    Button("Спробувати знову") { lib.connect() }.buttonStyle(.glass)
-                    TextAction("Назад до пульта") { lib.backToRemote() }
+                    Button(L("Спробувати знову")) { lib.connect() }.buttonStyle(.glass)
+                    TextAction(L("Назад до пульта")) { lib.backToRemote() }
                 }
             }
         case .ready:
@@ -39,25 +39,25 @@ struct SpotifyView: View {
     @ViewBuilder private var remote: some View {
         VStack(spacing: 10) {
             if !SpotifyLibrary.isInstalled {
-                message("Spotify не встановлений", "Встанови застосунок Spotify — і Budby зможе ним керувати.") {
-                    Button("Завантажити Spotify") { NSWorkspace.shared.open(URL(string: "https://www.spotify.com/download/mac/")!) }
+                message(L("Spotify не встановлений"), L("Встанови застосунок Spotify — і Budby зможе ним керувати.")) {
+                    Button(L("Завантажити Spotify")) { NSWorkspace.shared.open(URL(string: "https://www.spotify.com/download/mac/")!) }
                         .buttonStyle(.glass)
                 }
             } else if face.nowPlaying?.appPlayer == "Spotify" {
                 ExternalPlayerView(face: face)
             } else {
                 message("Spotify", SpotifyLibrary.isRunning
-                        ? "Увімкни музику в Spotify — тут з'явиться пульт: трек, обкладинка, керування й гучність."
-                        : "Spotify не запущений.") {
+                        ? L("Увімкни музику в Spotify — тут з'явиться пульт: трек, обкладинка, керування й гучність.")
+                        : L("Spotify не запущений.")) {
                     if !SpotifyLibrary.isRunning {
-                        Button("Відкрити Spotify") { lib.openApp() }.buttonStyle(.glass)
+                        Button(L("Відкрити Spotify")) { lib.openApp() }.buttonStyle(.glass)
                     }
                 }
             }
             if SpotifyLibrary.isInstalled {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
-                    TextField("Шукати в Spotify", text: $query)
+                    TextField(L("Шукати в Spotify"), text: $query)
                         .textFieldStyle(.plain).font(.system(size: 12))
                         .onSubmit { lib.openSearch(query) }
                     if !query.isEmpty {
@@ -66,15 +66,15 @@ struct SpotifyView: View {
                                 .frame(width: 26, height: 26)
                         }
                         .buttonStyle(.budby)
-                        .help("Відкрити пошук у Spotify")
+                        .help(L("Відкрити пошук у Spotify"))
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .glassEffect(.regular, in: .capsule)
-                Text("Пошук відкриється в застосунку Spotify")
+                Text(L("Пошук відкриється в застосунку Spotify"))
                     .font(.system(size: 10)).foregroundStyle(.tertiary)
             }
-            TextAction("Є Spotify Premium? Підключити повністю") { lib.startFullSetup() }
+            TextAction(L("Є Spotify Premium? Підключити повністю")) { lib.startFullSetup() }
                 .padding(.top, 2)
         }
     }
@@ -84,19 +84,19 @@ struct SpotifyView: View {
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Повне підключення Spotify").font(.system(size: 15, weight: .semibold, design: .rounded))
+                Text(L("Повне підключення Spotify")).font(.system(size: 15, weight: .semibold, design: .rounded))
                 Spacer()
                 CloseButton { lib.backToRemote() }
             }
-            Text("Плейлисти й пошук усередині Budby працюють через Web API Spotify. Spotify відкриває його лише розробникам із **Premium**. Один раз:")
+            Text(LocalizedStringKey(L("Плейлисти й пошук усередині Budby працюють через Web API Spotify. Spotify відкриває його лише розробникам із **Premium**. Один раз:")))
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
-                step(1, "Відкрий developer.spotify.com → Dashboard → Create app")
-                step(2, "Назва: Budby. Redirect URI: budby://spotify-callback")
-                step(3, "Познач «Web API», погодься з умовами, збережи")
-                step(4, "Скопіюй Client ID і встав сюди")
+                step(1, L("Відкрий developer.spotify.com → Dashboard → Create app"))
+                step(2, L("Назва: Budby. Redirect URI: budby://spotify-callback"))
+                step(3, L("Познач «Web API», погодься з умовами, збережи"))
+                step(4, L("Скопіюй Client ID і встав сюди"))
             }
-            Button("Відкрити Spotify for Developers") {
+            Button(L("Відкрити Spotify for Developers")) {
                 NSWorkspace.shared.open(URL(string: "https://developer.spotify.com/dashboard")!)
             }
             .buttonStyle(.budby).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
@@ -105,7 +105,7 @@ struct SpotifyView: View {
                     .textFieldStyle(.plain).font(.system(size: 12, design: .monospaced))
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .glassEffect(.regular, in: .capsule)
-                Button("Зберегти") { lib.setClientID(clientID); lib.connect() }
+                Button(L("Зберегти")) { lib.setClientID(clientID); lib.connect() }
                     .buttonStyle(.glassProminent)
                     .disabled(clientID.trimmingCharacters(in: .whitespaces).count < 20)
             }
@@ -140,9 +140,9 @@ struct SpotifyView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Menu {
-                    ForEach(lib.playlists) { p in Button(p.title) { lib.select(p) } }
+                    ForEach(lib.playlists) { p in Button(L(p.title)) { lib.select(p) } }
                 } label: {
-                    Label(lib.selected?.title ?? "Плейлист", systemImage: "music.note.list")
+                    Label(lib.selected.map { L($0.title) } ?? L("Плейлист"), systemImage: "music.note.list")
                         .font(.system(size: 12, weight: .semibold))
                         .frame(minHeight: 28)
                         .contentShape(Rectangle())
@@ -150,11 +150,11 @@ struct SpotifyView: View {
                 .menuStyle(.borderlessButton).fixedSize()
                 Spacer()
                 if lib.loading { ProgressView().controlSize(.mini) }
-                else { Text("\(lib.tracks.count) треків").font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary) }
+                else { Text(L("%@ треків", "\(lib.tracks.count)")).font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary) }
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
-                TextField("Пошук у бібліотеці та Spotify", text: $query)
+                TextField(L("Пошук у бібліотеці та Spotify"), text: $query)
                     .textFieldStyle(.plain).font(.system(size: 12))
                     .onSubmit { lib.searchOnline(query) }
                     .task(id: query) {
@@ -184,24 +184,24 @@ struct SpotifyView: View {
     @ViewBuilder private var results: some View {
         let local = lib.search(query)
         if !local.isEmpty {
-            header("У бібліотеці", local.count)
+            header(L("У бібліотеці"), local.count)
             ForEach(local) { row($0, fromLibrary: true).id("l-" + $0.id) }
         }
         let fresh = lib.onlineQuery == query.trimmingCharacters(in: .whitespaces)
         if lib.searchingOnline {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Шукаю в Spotify…").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L("Шукаю в Spotify…")).font(.system(size: 11)).foregroundStyle(.secondary)
             }.padding(.vertical, 10)
         } else if fresh && !lib.online.isEmpty {
             header("Spotify", lib.online.count)
             ForEach(lib.online) { row($0, fromLibrary: false).id("o-" + $0.id) }
         } else if fresh {
-            Text(local.isEmpty ? "Нічого не знайдено" : "У Spotify нічого більше")
+            Text(local.isEmpty ? L("Нічого не знайдено") : L("У Spotify нічого більше"))
                 .font(.system(size: 11)).foregroundStyle(.tertiary).padding(.vertical, 10)
         } else {
             Button { lib.searchOnline(query) } label: {
-                Label("Шукати в Spotify", systemImage: "magnifyingglass")
+                Label(L("Шукати в Spotify"), systemImage: "magnifyingglass")
                     .font(.system(size: 11, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 6)
             }
             .buttonStyle(.budby).glassEffect(.regular.interactive(), in: .capsule).padding(.vertical, 8)
@@ -250,20 +250,20 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Звідки слухаємо музику?").font(.system(size: 17, weight: .semibold, design: .rounded))
-            Text("Можна підключити одне або обидва — і додати друге згодом.")
+            Text(L("Звідки слухаємо музику?")).font(.system(size: 17, weight: .semibold, design: .rounded))
+            Text(L("Можна підключити одне або обидва — і додати друге згодом."))
                 .font(.system(size: 11)).foregroundStyle(.secondary)
-            choice("YouTube Music", "через Chrome, де ти вже залогінений · онлайн і офлайн · розумна гучність",
+            choice("YouTube Music", L("через Chrome, де ти вже залогінений · онлайн і офлайн · розумна гучність"),
                    connected: player.state == .ready, busy: player.state == .connecting) {
                 player.connect()
             }
-            choice("Spotify", "пульт для застосунку Spotify: трек, керування, гучність · робот реагує на музику",
+            choice("Spotify", L("пульт для застосунку Spotify: трек, керування, гучність · робот реагує на музику"),
                    connected: spotify.isConnected, busy: spotify.state == .connecting) {
                 spotify.startFullSetup()
                 DispatchQueue.main.async { face.playerTab = .spotify }
                 done()
             }
-            Button(player.state == .ready || spotify.isConnected ? "Готово" : "Пізніше") { done() }
+            Button(player.state == .ready || spotify.isConnected ? L("Готово") : L("Пізніше")) { done() }
                 .buttonStyle(.glass)
                 .padding(.top, 4)
         }

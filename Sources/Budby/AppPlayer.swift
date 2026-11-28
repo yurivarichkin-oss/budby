@@ -393,7 +393,7 @@ final class AppPlayer: ObservableObject {
     private static func friendly(_ e: Error) -> String {
         let m = e.localizedDescription
         if m.contains("cookies") || m.contains("keychain") || m.contains("Keyring") {
-            return "Не вдалось узяти вхід із Chrome. Переконайся, що ти залогінений у YouTube Music у Chrome, і дозволь доступ до «Chrome Safe Storage»."
+            return L("Не вдалось узяти вхід із Chrome. Переконайся, що ти залогінений у YouTube Music у Chrome, і дозволь доступ до «Chrome Safe Storage».")
         }
         return m
     }

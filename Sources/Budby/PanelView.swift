@@ -32,6 +32,7 @@ struct PanelView: View {
     @ObservedObject var spotify: SpotifyLibrary
     @EnvironmentObject var local: LocalLibrary
     @AppStorage("onboarded") private var onboarded = false
+    @AppStorage("language") private var language = AppLanguage.current
     @AppStorage("mixUsed") private var mixUsed = false
     @State private var showSettings = false
     @Namespace private var tabsNS
@@ -62,7 +63,7 @@ struct PanelView: View {
                     .frame(width: faceSize.width, height: faceSize.height)
                     .contentShape(Capsule())
                     .onTapGesture { if ex { suggest() } }
-                    .help("Тицни — підберу музику під твій смак")
+                    .help(L("Тицни — підберу музику під твій смак"))
                     .overlay {
                         if ex {
                             ThoughtClouds(visible: cloudsVisible, seed: cloudsToken, slowFade: cloudsSlowFade) { pickMood($0) }
@@ -81,6 +82,7 @@ struct PanelView: View {
             .position(center)
         }
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
+        .id(language)   // інша мова — панель перемальовується з новими текстами
         .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t != .browser }
         // вкладки лише під'єднаних сервісів; зникла поточна — переходимо на наявну
         .onChange(of: player.state, initial: true) { _, s in face.youtubeConnected = s != .disconnected }
@@ -169,7 +171,7 @@ struct PanelView: View {
                 .transition(.opacity)
             } else {
                 if !mixUsed && player.state == .ready {
-                    Text("👆 Тицни на мене — підберу музику під твій смак")
+                    Text(L("👆 Тицни на мене — підберу музику під твій смак"))
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                         .padding(.top, -8)
                 }
@@ -235,7 +237,7 @@ struct PanelView: View {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings.toggle() }
                     if showSettings { face.comment(.settings, chance: 0.35) }
                 }
-                .help("Налаштування")
+                .help(L("Налаштування"))
             }
             .padding(showMini ? 10 : 0)
             // концентричні кути: радіус = радіус картки − відступ (однаковий збоку й знизу)
@@ -255,7 +257,7 @@ struct PanelView: View {
         case .failed(let msg):
             VStack(alignment: .leading, spacing: 4) {
                 Text("⚠ \(msg)").font(.system(size: 11)).foregroundStyle(.orange)
-                TextAction("Відкрити налаштування доступу", tint: .accentColor) { Listener.openPrivacySettings() }
+                TextAction(L("Відкрити налаштування доступу"), tint: .accentColor) { Listener.openPrivacySettings() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

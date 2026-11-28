@@ -55,8 +55,8 @@ final class LocalLibrary: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Додати"
-        panel.message = "Обери теки з музикою"
+        panel.prompt = L("Додати")
+        panel.message = L("Обери теки з музикою")
         NSApp.activate()
         panel.level = .popUpMenu
         panel.begin { [weak self] r in

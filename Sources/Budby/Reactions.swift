@@ -52,21 +52,21 @@ enum Reaction: CaseIterable {
         switch self {
         case .whoa: "?!"
         case .curious: "👀"
-        case .hmm: "хмм…"
-        case .yes: "йес!"
-        case .huh: "е?"
+        case .hmm: L("хмм…")
+        case .yes: L("йес!")
+        case .huh: L("е?")
         case .freeze: nil
-        case .aww: "ну от…"
+        case .aww: L("ну от…")
         case .yay: "♪"
-        case .letsGo: "давай!"
-        case .thinking: "хмм…"
-        case .gotIt: "тримай!"
-        case .oops: "не вийшло…"
-        case .areYouOk: "ти в нормі?"
-        case .wakeUp: "а? що?"
+        case .letsGo: L("давай!")
+        case .thinking: L("хмм…")
+        case .gotIt: L("тримай!")
+        case .oops: L("не вийшло…")
+        case .areYouOk: L("ти в нормі?")
+        case .wakeUp: L("а? що?")
         case .comment, .angry: nil   // текст — у FaceModel.commentText
-        case .yawn: "аааа-ххх…"
-        case .peek: "ще хвилинку…"
+        case .yawn: L("аааа-ххх…")
+        case .peek: L("ще хвилинку…")
         }
     }
 

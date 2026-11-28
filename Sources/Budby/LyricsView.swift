@@ -8,9 +8,9 @@ struct LyricsView: View {
 
     var body: some View {
         if lyrics.loading {
-            status("Шукаю текст…", progress: true)
+            status(L("Шукаю текст…"), progress: true)
         } else if lyrics.missing || lyrics.lines.isEmpty {
-            status("Тексту для цього треку не знайшлося")
+            status(L("Тексту для цього треку не знайшлося"))
         } else {
             TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
                 let current = lyrics.index(at: position()) ?? -1
@@ -56,7 +56,7 @@ struct LyricsToggle: View {
     @AppStorage("showLyrics") private var show = false
     var body: some View {
         IconButton(symbol: show ? "quote.bubble.fill" : "quote.bubble", size: 13, diameter: 30,
-                   tint: show ? Design.mint : .secondary, help: show ? "Сховати текст" : "Текст пісні") {
+                   tint: show ? Design.mint : .secondary, help: show ? L("Сховати текст") : L("Текст пісні")) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { show.toggle() }
         }
     }

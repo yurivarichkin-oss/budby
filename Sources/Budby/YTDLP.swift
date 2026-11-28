@@ -8,7 +8,7 @@ enum YTDLP {
         case notFound, failed(String)
         var errorDescription: String? {
             switch self {
-            case .notFound: "Не знайдено yt-dlp — без нього Budby не може грати музику з YouTube Music."
+            case .notFound: L("Не знайдено yt-dlp — без нього Budby не може грати музику з YouTube Music.")
             case .failed(let m): m
             }
         }
@@ -67,7 +67,7 @@ enum YTDLP {
                     cont.resume(returning: data)
                 } else {
                     let msg = String(data: errData, encoding: .utf8)?
-                        .components(separatedBy: "\n").last { $0.contains("ERROR") } ?? "yt-dlp завершився з помилкою"
+                        .components(separatedBy: "\n").last { $0.contains("ERROR") } ?? L("yt-dlp завершився з помилкою")
                     cont.resume(throwing: Failure.failed(msg.replacingOccurrences(of: "ERROR: ", with: "")))
                 }
             }
@@ -82,7 +82,7 @@ enum YTDLP {
         if age > 12 * 3600 {
             // спершу браузер, у якому знайшли вхід минулого разу; не вийшло — шукаємо заново
             if let b = browser, await export(from: b) {} else if await detectBrowser() == nil {
-                throw Failure.failed("Не знайшов входу в YouTube Music у жодному браузері. Увійди на music.youtube.com у своєму браузері й спробуй ще раз.")
+                throw Failure.failed(L("Не знайшов входу в YouTube Music у жодному браузері. Увійди на music.youtube.com у своєму браузері й спробуй ще раз."))
             }
         }
         return ["--cookies", cookiesFile.path]
@@ -127,7 +127,7 @@ enum YTDLP {
     static func json(_ args: [String]) async throws -> [String: Any] {
         let data = try await run(try await authArgs() + args)
         guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw Failure.failed("Неочікувана відповідь від YouTube")
+            throw Failure.failed(L("Неочікувана відповідь від YouTube"))
         }
         return obj
     }
@@ -139,7 +139,7 @@ enum YTDLP {
             "https://music.youtube.com/watch?v=\(videoID)",
         ])
         guard let s = String(data: data, encoding: .utf8)?.split(separator: "\n").first,
-              let url = URL(string: String(s)) else { throw Failure.failed("Не вдалось отримати звук треку") }
+              let url = URL(string: String(s)) else { throw Failure.failed(L("Не вдалось отримати звук треку")) }
         return url
     }
 }

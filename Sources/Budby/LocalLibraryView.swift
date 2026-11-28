@@ -17,8 +17,8 @@ struct LocalLibraryView: View {
             if local.scanning {
                 VStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Шукаю музику… знайдено \(local.found)").font(.system(size: 12, weight: .semibold))
-                    Text("Лише там, де ти зберігаєш музику — без системних звуків і файлів програм.")
+                    Text(L("Шукаю музику… знайдено %@", "\(local.found)")).font(.system(size: 12, weight: .semibold))
+                    Text(L("Лише там, де ти зберігаєш музику — без системних звуків і файлів програм."))
                         .font(.system(size: 10)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 30)
@@ -43,13 +43,13 @@ struct LocalLibraryView: View {
     private var empty: some View {
         VStack(spacing: 10) {
             Image(systemName: "music.note.house").font(.system(size: 26)).foregroundStyle(.tertiary)
-            Text("Твоя музика на Mac").font(.system(size: 15, weight: .semibold, design: .rounded))
-            Text("Знайду пісні в Музиці, Завантаженнях, на Робочому столі й у Документах — без системних звуків, семплів і файлів програм. macOS може спитати дозвіл на ці теки.")
+            Text(L("Твоя музика на Mac")).font(.system(size: 15, weight: .semibold, design: .rounded))
+            Text(L("Знайду пісні в Музиці, Завантаженнях, на Робочому столі й у Документах — без системних звуків, семплів і файлів програм. macOS може спитати дозвіл на ці теки."))
                 .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Знайти музику автоматично") { local.scanAutomatically() }.buttonStyle(.glassProminent)
-            Button("Додати папку…") { local.addFolder() }.buttonStyle(.glass)
-            TextAction("або під'єднати YouTube Music") { player.connect() }
+            Button(L("Знайти музику автоматично")) { local.scanAutomatically() }.buttonStyle(.glassProminent)
+            Button(L("Додати папку…")) { local.addFolder() }.buttonStyle(.glass)
+            TextAction(L("або під'єднати YouTube Music")) { player.connect() }
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -84,28 +84,28 @@ struct LocalLibraryView: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("Бібліотека", systemImage: "music.note.house").font(.system(size: 12, weight: .semibold))
+                Label(L("Бібліотека"), systemImage: "music.note.house").font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Text("\(all.count) треків").font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
+                Text(L("%@ треків", "\(all.count)")).font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
                 Menu {
-                    Button("Перемішати все") { player.playShuffled(all) }
-                    Button("Знайти музику автоматично") { local.scanAutomatically() }
-                    Button("Додати папку…") { local.addFolder() }
+                    Button(L("Перемішати все")) { player.playShuffled(all) }
+                    Button(L("Знайти музику автоматично")) { local.scanAutomatically() }
+                    Button(L("Додати папку…")) { local.addFolder() }
                     if !local.folders.isEmpty {
-                        Section("Мої теки") {
+                        Section(L("Мої теки")) {
                             ForEach(local.folders, id: \.self) { f in
-                                Button("Прибрати «\(f.lastPathComponent)»") { local.removeFolder(f) }
+                                Button(L("Прибрати «%@»", "\(f.lastPathComponent)")) { local.removeFolder(f) }
                             }
                         }
                     }
                     Divider()
-                    Button("Під'єднати YouTube Music") { player.connect() }
+                    Button(L("Під'єднати YouTube Music")) { player.connect() }
                 } label: { Image(systemName: "ellipsis.circle").font(.system(size: 14)).frame(width: 26, height: 26) }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
-                TextField("Пошук у бібліотеці", text: $query).textFieldStyle(.plain).font(.system(size: 12))
+                TextField(L("Пошук у бібліотеці"), text: $query).textFieldStyle(.plain).font(.system(size: 12))
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
             .glassEffect(.regular, in: .capsule)
@@ -113,11 +113,11 @@ struct LocalLibraryView: View {
                 LazyVStack(spacing: 2) {
                     let mine = filter(local.files), yt = filter(local.downloaded)
                     if !mine.isEmpty {
-                        header("Мої файли", mine.count)
+                        header(L("Мої файли"), mine.count)
                         ForEach(mine) { row($0, in: mine) }
                     }
                     if !yt.isEmpty {
-                        header("З YouTube Music (офлайн)", yt.count)
+                        header(L("З YouTube Music (офлайн)"), yt.count)
                         ForEach(yt) { row($0, in: yt) }
                     }
                 }
@@ -155,7 +155,7 @@ struct LocalLibraryView: View {
         .contentShape(Rectangle())
         .onTapGesture { player.play(t, in: list) }
         .contextMenu {
-            if let f = t.file { Button("Показати у Finder") { NSWorkspace.shared.activateFileViewerSelecting([f]) } }
+            if let f = t.file { Button(L("Показати у Finder")) { NSWorkspace.shared.activateFileViewerSelecting([f]) } }
         }
     }
 

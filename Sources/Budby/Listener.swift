@@ -135,8 +135,8 @@ final class Listener {
 
         if now.timeIntervalSince(lastDebug) > 0.25 {
             lastDebug = now
-            face.debug = silent ? "тиша" : String(
-                format: "♩ %.0f BPM · ритм %.2f · %@ · енергія %.2f · %.0f дБ",
+            face.debug = silent ? L("тиша") : String(
+                format: L("♩ %.0f BPM · ритм %.2f · %@ · енергія %.2f · %.0f дБ"),
                 s.bpm, s.beatStrength, s.key, energy, s.loudnessDb)
         }
         if now.timeIntervalSince(lastLog) >= 1 {
@@ -308,7 +308,7 @@ final class Listener {
         appTrack = t
         guard let t else { return }
         trackStart = Date()
-        noteTrack(title: t.title, artist: t.artist, genre: nil, source: t.file == nil ? "YouTube Music" : "Бібліотека")
+        noteTrack(title: t.title, artist: t.artist, genre: nil, source: t.file == nil ? "YouTube Music" : L("Бібліотека"))
         MainActor.assumeIsolated { lyrics.load(title: t.title, artist: t.artist, duration: t.duration, key: "app:" + t.id) }
         face.trackSeed = (t.title + (t.artist ?? "")).utf8.reduce(5381) { ($0 &* 33 &+ Int($1)) & 0xFFFFFF }
         if had || playingSince != nil { reactIfFree(Reaction.newTrack, now: Date(), force: true) }

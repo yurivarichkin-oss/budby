@@ -15,11 +15,11 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Налаштування", systemImage: "gearshape").font(.system(size: 15, weight: .semibold, design: .rounded))
+                Label(L("Налаштування"), systemImage: "gearshape").font(.system(size: 15, weight: .semibold, design: .rounded))
                 Spacer()
                 CloseButton(action: close)
             }
-            PillPicker(Tab.allCases, selection: $tab, height: 28) { Text($0.rawValue) }
+            PillPicker(Tab.allCases, selection: $tab, height: 28) { Text(L($0.rawValue)) }
                 .onChange(of: tab) { managing = false }
 
             ScrollView {
@@ -90,19 +90,19 @@ private struct AccountsTab: View {
                     status(player.state == .ready, player.state == .connecting)
                 }
                 if player.state == .ready, let name = YTDLP.displayName(YTDLP.browser) {
-                    Label("Вхід знайдено в \(name)", systemImage: "checkmark.seal").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Label(L("Вхід знайдено в %@", "\(name)"), systemImage: "checkmark.seal").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else if player.state != .ready {
-                    Text("Budby сам знайде браузер, де ти залогінений у YouTube Music.")
+                    Text(L("Budby сам знайде браузер, де ти залогінений у YouTube Music."))
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 10) {
-                    Button(player.state == .ready ? "Перепідключити" : "Під'єднати") { YTDLP.resetLogin(); player.connect() }
+                    Button(player.state == .ready ? L("Перепідключити") : L("Під'єднати")) { YTDLP.resetLogin(); player.connect() }
                         .buttonStyle(.glass)
                     if player.state == .ready {
-                        TextAction("Від'єднати") { player.disconnect() }
+                        TextAction(L("Від'єднати")) { player.disconnect() }
                     }
                 }
-                Text("Перепідключи, якщо змінив браузер чи акаунт. Офлайн-музика при від'єднанні лишається.")
+                Text(L("Перепідключи, якщо змінив браузер чи акаунт. Офлайн-музика при від'єднанні лишається."))
                     .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
             card {
@@ -111,15 +111,15 @@ private struct AccountsTab: View {
                     Text("Spotify").font(.system(size: 13, weight: .semibold))
                     Spacer()
                     if spotify.isConnected { status(true, false) }
-                    else { Text("пульт").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary) }
+                    else { Text(L("пульт")).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary) }
                 }
                 if spotify.isConnected {
-                    Text("Повне підключення: плейлисти й пошук у Budby.").font(.system(size: 11)).foregroundStyle(.secondary)
-                    TextAction("Від'єднати") { spotify.disconnect() }
+                    Text(L("Повне підключення: плейлисти й пошук у Budby.")).font(.system(size: 11)).foregroundStyle(.secondary)
+                    TextAction(L("Від'єднати")) { spotify.disconnect() }
                 } else {
-                    Text("Budby керує застосунком Spotify: трек, кнопки, гучність. Плейлисти й пошук у Budby — з Premium.")
+                    Text(L("Budby керує застосунком Spotify: трек, кнопки, гучність. Плейлисти й пошук у Budby — з Premium."))
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button("Підключити повністю (Premium)") {
+                    Button(L("Підключити повністю (Premium)")) {
                         spotify.startFullSetup()
                         DispatchQueue.main.async { face.playerTab = .spotify }   // вкладка з'явиться після зміни стану
                     }
@@ -132,8 +132,8 @@ private struct AccountsTab: View {
     private func status(_ ok: Bool, _ busy: Bool) -> some View {
         Group {
             if busy { ProgressView().controlSize(.mini) }
-            else if ok { Label("під'єднано", systemImage: "checkmark.circle.fill").foregroundStyle(mint) }
-            else { Text("не під'єднано").foregroundStyle(.secondary) }
+            else if ok { Label(L("під'єднано"), systemImage: "checkmark.circle.fill").foregroundStyle(mint) }
+            else { Text(L("не під'єднано")).foregroundStyle(.secondary) }
         }
         .font(.system(size: 10, weight: .semibold))
     }
@@ -172,10 +172,10 @@ private struct StorageUsage: View {
             }
             .frame(height: 8)
             HStack(spacing: 12) {
-                legend(mint, "Офлайн", size(s.offlineBytes) + (player.smartDownload ? " / \(player.smartLimitGB) ГБ" : ""))
-                legend(.white.opacity(0.45), "Тимчасове", size(s.cacheBytes) + (player.cacheLimitGB > 0 ? " / \(player.cacheLimitGB) ГБ" : ""))
+                legend(mint, L("Офлайн"), size(s.offlineBytes) + (player.smartDownload ? L(" / %@ ГБ", "\(player.smartLimitGB)") : ""))
+                legend(.white.opacity(0.45), L("Тимчасове"), size(s.cacheBytes) + (player.cacheLimitGB > 0 ? L(" / %@ ГБ", "\(player.cacheLimitGB)") : ""))
                 Spacer()
-                Text("Вільно \(size(s.freeBytes))").font(.system(size: 10)).foregroundStyle(.tertiary)
+                Text(L("Вільно %@", "\(size(s.freeBytes))")).font(.system(size: 10)).foregroundStyle(.tertiary)
             }
         }
     }
@@ -196,13 +196,13 @@ private struct OfflineManager: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: back) {
-                Label("Сховище", systemImage: "chevron.left").font(.system(size: 11, weight: .semibold))
+                Label(L("Сховище"), systemImage: "chevron.left").font(.system(size: 11, weight: .semibold))
             }
             .buttonStyle(.budby).foregroundStyle(.secondary)
-            sectionTitle("Офлайн-сховище", "Те, що збережено сам — Budby звідси нічого не видаляє.")
+            sectionTitle(L("Офлайн-сховище"), L("Те, що збережено сам — Budby звідси нічого не видаляє."))
             let lists = player.playlists.filter { player.offline.contains($0.id) }
             if lists.isEmpty && player.singleTracks.isEmpty && player.storage.smartCount == 0 {
-                Text("Тут порожньо. Натисни ⬇ біля плейлиста або «Зберегти офлайн» у меню треку (правий клік).")
+                Text(L("Тут порожньо. Натисни ⬇ біля плейлиста або «Зберегти офлайн» у меню треку (правий клік)."))
                     .font(.system(size: 11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(lists) { p in playlistRow(p) }
@@ -210,17 +210,17 @@ private struct OfflineManager: View {
                 HStack {
                     Text("🧠").font(.system(size: 13))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Розумне завантаження").font(.system(size: 12, weight: .semibold))
-                        Text("\(player.storage.smartCount) треків · \(size(player.storage.smartBytes))")
+                        Text(L("Розумне завантаження")).font(.system(size: 12, weight: .semibold))
+                        Text(L("%@ треків · %@", "\(player.storage.smartCount)", "\(size(player.storage.smartBytes))"))
                             .font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    TextAction("Вимкнути") { player.smartDownload = false }
+                    TextAction(L("Вимкнути")) { player.smartDownload = false }
                 }
                 .padding(8).block()
             }
             if !player.singleTracks.isEmpty {
-                Text("Окремі треки").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                Text(L("Окремі треки")).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 4)
                 ForEach(player.singleTracks) { t in
                     HStack {
                         Image(systemName: "music.note").font(.system(size: 10)).foregroundStyle(.tertiary)
@@ -228,13 +228,13 @@ private struct OfflineManager: View {
                         Text(t.artist ?? "").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                         Spacer()
                         Button { player.toggleSingle(t) } label: { Image(systemName: "minus.circle").frame(width: 26, height: 26) }
-                            .buttonStyle(.budby).foregroundStyle(.secondary).help("Прибрати з офлайну")
+                            .buttonStyle(.budby).foregroundStyle(.secondary).help(L("Прибрати з офлайну"))
                     }
                 }
             }
             Button {
                 NSWorkspace.shared.activateFileViewerSelecting([YTDLP.supportDir.appendingPathComponent("tracks")])
-            } label: { Label("Показати у Finder", systemImage: "folder").font(.system(size: 11)) }
+            } label: { Label(L("Показати у Finder"), systemImage: "folder").font(.system(size: 11)) }
                 .buttonStyle(.budby).foregroundStyle(.secondary).padding(.top, 4)
         }
         .onAppear { player.refreshStorage() }
@@ -247,18 +247,18 @@ private struct OfflineManager: View {
             Image(systemName: prog == nil ? "arrow.down.circle.fill" : "arrow.down.circle")
                 .foregroundStyle(mint).font(.system(size: 13))
             VStack(alignment: .leading, spacing: 1) {
-                Text(p.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(L(p.title)).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 if let prog {
                     ProgressView(value: Double(prog.done), total: Double(max(prog.total, 1))).controlSize(.mini)
-                    Text("Завантажую \(prog.done) з \(prog.total)").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text(L("Завантажую %@ з %@", "\(prog.done)", "\(prog.total)")).font(.system(size: 10)).foregroundStyle(.secondary)
                 } else if let st {
-                    Text("\(st.done) з \(st.total) треків · \(size(st.bytes))").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text(L("%@ з %@ треків · %@", "\(st.done)", "\(st.total)", "\(size(st.bytes))")).font(.system(size: 10)).foregroundStyle(.secondary)
                 }
             }
             Spacer()
             Menu {
-                Button("Прибрати з офлайну (файли стануть тимчасовими)") { player.removeOffline(p.id, deleteFiles: false) }
-                Button("Прибрати й видалити файли", role: .destructive) { player.removeOffline(p.id, deleteFiles: true) }
+                Button(L("Прибрати з офлайну (файли стануть тимчасовими)")) { player.removeOffline(p.id, deleteFiles: false) }
+                Button(L("Прибрати й видалити файли"), role: .destructive) { player.removeOffline(p.id, deleteFiles: true) }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 14)).frame(width: 28, height: 28).contentShape(Rectangle()) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
@@ -287,7 +287,7 @@ private struct BudbyTab: View {
     @ObservedObject var face: FaceModel
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var needsApproval = LoginItem.needsApproval
-    @AppStorage("language") private var language = "uk"
+    @AppStorage("language") private var language = AppLanguage.current
     @AppStorage("recentSettings") private var recentRaw = ""
 
     var body: some View {
@@ -298,24 +298,24 @@ private struct BudbyTab: View {
                     launchAtLogin = LoginItem.isEnabled
                     needsApproval = LoginItem.needsApproval
                 })) {
-                    sectionTitle("Запускати разом із Mac", "Budby прокидається в треї щоразу, коли ти входиш у систему.")
+                    sectionTitle(L("Запускати разом із Mac"), L("Budby прокидається в треї щоразу, коли ти входиш у систему."))
                 }
                 .toggleStyle(.switch).controlSize(.mini)
                 if needsApproval {
-                    TextAction("Дозволити в Параметрах → Об'єкти входу", tint: .orange) { LoginItem.openSettings() }
+                    TextAction(L("Дозволити в Параметрах → Об'єкти входу"), tint: .orange) { LoginItem.openSettings() }
                 }
             }
             card {
-                sectionTitle("Мова")
+                sectionTitle(L("Мова"))
                 PillPicker(["uk", "en"], selection: $language) { l in
-                    Text(l == "uk" ? "Українська" : "English · скоро")
+                    Text(l == "uk" ? "Українська" : "English")   // назви мов — завжди рідною мовою
                 }
-                .onChange(of: language) { _, l in if l != "uk" { language = "uk" } }   // інші мови — згодом
+
             }
             WeekCard()
             let recent = RecentSettings.list(recentRaw)
             if !recent.isEmpty {
-                Text("Нещодавно змінені").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 2)
+                Text(L("Нещодавно змінені")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 2)
                 ForEach(recent, id: \.self) { k in SettingRow(key: k, player: player) }
             }
         }
@@ -357,10 +357,10 @@ private struct SettingRow: View {
         switch key {
         case .cacheLimit:
             card {
-                sectionTitle("Тимчасове сховище",
-                             "Сюди Budby сам складає прослухане — грає миттєво й без інтернету. Найстаріше прибирається саме.")
-                Presets(options: [0, 1, 3, 5, 10], value: tracked($player.cacheLimitGB, .cacheLimit)) { $0 == 0 ? "Вимк." : "\($0) ГБ" }
-                Button(confirmClear ? "Точно очистити? Натисни ще раз" : "Очистити тимчасове сховище (\(size(player.storage.cacheBytes)))") {
+                sectionTitle(L("Тимчасове сховище"),
+                             L("Сюди Budby сам складає прослухане — грає миттєво й без інтернету. Найстаріше прибирається саме."))
+                Presets(options: [0, 1, 3, 5, 10], value: tracked($player.cacheLimitGB, .cacheLimit)) { $0 == 0 ? L("Вимк.") : L("%@ ГБ", "\($0)") }
+                Button(confirmClear ? L("Точно очистити? Натисни ще раз") : L("Очистити тимчасове сховище (%@)", "\(size(player.storage.cacheBytes))")) {
                     if confirmClear { player.clearCache(); confirmClear = false; RecentSettings.record(.cacheLimit) }
                     else { confirmClear = true }
                 }
@@ -371,26 +371,26 @@ private struct SettingRow: View {
         case .smartDownload:
             card {
                 Toggle(isOn: tracked($player.smartDownload, .smartDownload)) {
-                    sectionTitle("🧠 Розумне завантаження",
-                                 "Budby сам тримає офлайн те, що ти найімовірніше захочеш послухати: свіжі лайки, улюблене з історії й добірку «✨ Від Budby».")
+                    sectionTitle(L("🧠 Розумне завантаження"),
+                                 L("Budby сам тримає офлайн те, що ти найімовірніше захочеш послухати: свіжі лайки, улюблене з історії й добірку «✨ Від Budby»."))
                 }
                 .toggleStyle(.switch).controlSize(.mini)
                 if player.smartDownload {
-                    Text("Ліміт офлайн-сховища").font(.system(size: 11)).foregroundStyle(.secondary)
-                    Presets(options: [2, 5, 10, 20, 50], value: tracked($player.smartLimitGB, .smartDownload)) { "\($0) ГБ" }
+                    Text(L("Ліміт офлайн-сховища")).font(.system(size: 11)).foregroundStyle(.secondary)
+                    Presets(options: [2, 5, 10, 20, 50], value: tracked($player.smartLimitGB, .smartDownload)) { L("%@ ГБ", "\($0)") }
                     HStack(spacing: 4) {
                         if player.smartBusy { ProgressView().controlSize(.mini) }
-                        Text("Розумно завантажено: \(player.storage.smartCount) треків · \(size(player.storage.smartBytes))")
+                        Text(L("Розумно завантажено: %@ треків · %@", "\(player.storage.smartCount)", "\(size(player.storage.smartBytes))"))
                             .font(.system(size: 10)).foregroundStyle(.tertiary)
                     }
                 } else {
-                    Text("Вимкнено — офлайн займає скільки завгодно, і там лише те, що ти зберіг сам.")
+                    Text(L("Вимкнено — офлайн займає скільки завгодно, і там лише те, що ти зберіг сам."))
                         .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
                 if let manage {
                     Button(action: manage) {
                         HStack {
-                            Text("Керувати офлайн-сховищем").font(.system(size: 11, weight: .semibold))
+                            Text(L("Керувати офлайн-сховищем")).font(.system(size: 11, weight: .semibold))
                             Spacer()
                             Text(size(player.storage.offlineBytes)).font(.system(size: 10)).foregroundStyle(.secondary)
                             Image(systemName: "chevron.right").font(.system(size: 10))
@@ -404,29 +404,29 @@ private struct SettingRow: View {
         case .quality:
             card {
                 Toggle(isOn: tracked($player.highQuality, .quality)) {
-                    sectionTitle("Висока якість завантаження",
-                                 player.highQuality ? "до 256 kbps (з YouTube Music Premium)" : "128 kbps — удвічі менше місця")
+                    sectionTitle(L("Висока якість завантаження"),
+                                 player.highQuality ? L("до 256 kbps (з YouTube Music Premium)") : L("128 kbps — удвічі менше місця"))
                 }
                 .toggleStyle(.switch).controlSize(.mini)
             }
         case .startTab:
             card {
-                sectionTitle("Вкладка при запуску", "Що показувати, коли відкриваєш Budby після запуску.")
+                sectionTitle(L("Вкладка при запуску"), L("Що показувати, коли відкриваєш Budby після запуску."))
                 Presets(options: ["last", "app", "spotify", "browser"], value: tracked($startTab, .startTab)) {
-                    switch $0 { case "app": "YouTube"; case "spotify": "Spotify"; case "browser": "Браузер"; default: "Остання" }
+                    switch $0 { case "app": "YouTube"; case "spotify": "Spotify"; case "browser": L("Браузер"); default: L("Остання") }
                 }
             }
         case .smartVolume:
             card {
                 Toggle(isOn: tracked($player.smartVolume, .smartVolume)) {
-                    sectionTitle("✨ Розумна гучність", "Плавно підсилює кульмінації треків (до +3 дБ, без хрипу).")
+                    sectionTitle(L("✨ Розумна гучність"), L("Плавно підсилює кульмінації треків (до +3 дБ, без хрипу)."))
                 }
                 .toggleStyle(.switch).controlSize(.mini)
             }
         case .offlineOnly:
             card {
                 Toggle(isOn: tracked($player.offlineOnly, .offlineOnly)) {
-                    sectionTitle("Грати лише завантажене", "Для літака чи мобільного інтернету — решта пропускається.")
+                    sectionTitle(L("Грати лише завантажене"), L("Для літака чи мобільного інтернету — решта пропускається."))
                 }
                 .toggleStyle(.switch).controlSize(.mini)
             }
@@ -441,19 +441,19 @@ private struct WeekCard: View {
 
     var body: some View {
         card {
-            sectionTitle("Твій тиждень у музиці", "Останні 7 днів — у Budby, браузері й Spotify")
+            sectionTitle(L("Твій тиждень у музиці"), L("Останні 7 днів — у Budby, браузері й Spotify"))
             if w.tracks < 3 {
-                Text("Ще замало музики — послухай трохи, і тут з'явиться підсумок.")
+                Text(L("Ще замало музики — послухай трохи, і тут з'явиться підсумок."))
                     .font(.system(size: 11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack(spacing: 8) {
-                    stat(String(format: "%.1f", w.hours).replacingOccurrences(of: ".", with: ","), "год музики")
-                    stat("\(w.tracks)", "треків")
-                    stat("\(w.discoveries)", "нових")
+                    stat(String(format: "%.1f", w.hours).replacingOccurrences(of: ".", with: ","), L("год музики"))
+                    stat("\(w.tracks)", L("треків"))
+                    stat("\(w.discoveries)", L("нових"))
                 }
                 if !w.topArtists.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Топ виконавці").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                        Text(L("Топ виконавці")).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                         ForEach(Array(w.topArtists.enumerated()), id: \.offset) { i, a in
                             HStack {
                                 Text("\(i + 1).").font(.system(size: 11).monospacedDigit()).foregroundStyle(.tertiary)
@@ -466,7 +466,7 @@ private struct WeekCard: View {
                 }
                 HStack(spacing: 12) {
                     if let g = w.topGenre { fact("music.note", g) }
-                    if let d = w.busiestDay { fact("calendar", "найбільше — \(d)") }
+                    if let d = w.busiestDay { fact("calendar", L("найбільше — %@", "\(d)")) }
                 }
             }
         }

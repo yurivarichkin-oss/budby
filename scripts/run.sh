@@ -9,6 +9,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Budby "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp -R Resources/en.lproj Resources/uk.lproj "$APP/Contents/Resources/"
 # постійний локальний підпис (scripts/setup_signing.sh) — дозволи macOS не злітають після оновлень
 if security find-certificate -c "Budby Local Signing" >/dev/null 2>&1; then
   codesign --force --sign "Budby Local Signing" "$APP"

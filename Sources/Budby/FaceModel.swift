@@ -8,12 +8,12 @@ enum Mood: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .idle: "Спокій"
-        case .happy: "Радість"
-        case .vibing: "Качає"
-        case .sad: "Сум"
-        case .sleepy: "Сонний"
-        case .surprised: "Здивування"
+        case .idle: L("Спокій")
+        case .happy: L("Радість")
+        case .vibing: L("Качає")
+        case .sad: L("Сум")
+        case .sleepy: L("Сонний")
+        case .surprised: L("Здивування")
         }
     }
 
@@ -198,7 +198,7 @@ final class FaceModel: ObservableObject {
     // MARK: - Репліки: привітання, прощання, коментарі
 
     /// Що написано в бульбашці запуску/вимкнення (обирається щоразу нове).
-    private(set) var powerText = "привіт!"
+    private(set) var powerText = L("привіт!")
     /// Текст коментаря (для реакції .comment).
     private(set) var commentText = ""
     private var lastComment = 0.0

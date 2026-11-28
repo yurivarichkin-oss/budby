@@ -207,7 +207,7 @@ final class NowPlaying {
     /// Вкладка YouTube / YouTube Music: та, де грає звук; якщо ніде — остання, якою керували (на паузі).
     private func browserTab() -> NowPlayingTrack? {
         var jsBlocked = false
-        defer { setHint(jsBlocked ? "Щоб бачити трек із браузера, увімкни в Chrome: «Перегляд» → «Для розробників» → «Дозволити JavaScript від подій Apple»." : nil) }
+        defer { setHint(jsBlocked ? L("Щоб бачити трек із браузера, увімкни в Chrome: «Перегляд» → «Для розробників» → «Дозволити JavaScript від подій Apple».") : nil) }
         var paused: NowPlayingTrack?
         for b in Self.browsers where isRunning(b.bundle) {
             let js = Self.mediaJS.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")

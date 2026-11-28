@@ -68,7 +68,7 @@ struct ThoughtClouds: View {
         Text(emoji ? "\(m.title) \(m.emoji)" : m.title)
             .speechBubble(interactive: true)   // той самий стиль, що й привітання
             .onTapGesture { pick(m) }
-        .help("Перебудувати добірку: \(m.title.lowercased())")
+        .help(L("Перебудувати добірку: %@", "\(m.title.lowercased())"))
     }
 }
 

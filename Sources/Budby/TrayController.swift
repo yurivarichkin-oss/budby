@@ -114,9 +114,9 @@ final class TrayController: NSObject {
 
     private func showMenu() {
         let menu = NSMenu()
-        menu.addItem(withTitle: isOpen ? "Сховати" : "Відкрити", action: #selector(toggle), keyEquivalent: "").target = self
+        menu.addItem(withTitle: isOpen ? L("Сховати") : L("Відкрити"), action: #selector(toggle), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Вийти з Budby", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: L("Вийти з Budby"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil

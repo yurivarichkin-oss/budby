@@ -33,7 +33,7 @@ enum MixMood: String, CaseIterable, Identifiable {
     case energy, calm, fun, focus, sad
     var id: String { rawValue }
     var emoji: String { switch self { case .energy: "🔥"; case .calm: "😌"; case .fun: "🎉"; case .focus: "🎯"; case .sad: "🥺" } }
-    var title: String { switch self { case .energy: "Енергія"; case .calm: "Спокій"; case .fun: "Кайф"; case .focus: "Фокус"; case .sad: "Сум" } }
+    var title: String { switch self { case .energy: L("Енергія"); case .calm: L("Спокій"); case .fun: L("Кайф"); case .focus: L("Фокус"); case .sad: L("Сум") } }
     /// Відповідні настрої в YouTube Music.
     var youtube: [String] {
         switch self {

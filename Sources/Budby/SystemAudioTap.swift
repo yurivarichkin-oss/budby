@@ -9,7 +9,7 @@ final class SystemAudioTap {
         case osStatus(String, OSStatus)
         var errorDescription: String? {
             switch self {
-            case let .osStatus(what, st): "\(what) (код \(st))"
+            case let .osStatus(what, st): L("%@ (код %@)", "\(what)", "\(st)")
             }
         }
     }
@@ -37,7 +37,7 @@ final class SystemAudioTap {
         desc.muteBehavior = .unmuted
 
         var tap = AudioObjectID(kAudioObjectUnknown)
-        try check(AudioHardwareCreateProcessTap(desc, &tap), "Немає доступу до звуку системи")
+        try check(AudioHardwareCreateProcessTap(desc, &tap), L("Немає доступу до звуку системи"))
         tapID = tap
 
         var asbd = AudioStreamBasicDescription()
@@ -45,7 +45,7 @@ final class SystemAudioTap {
         var addr = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyFormat,
                                               mScope: kAudioObjectPropertyScopeGlobal,
                                               mElement: kAudioObjectPropertyElementMain)
-        try check(AudioObjectGetPropertyData(tapID, &addr, 0, nil, &size, &asbd), "Не вдалось прочитати формат звуку")
+        try check(AudioObjectGetPropertyData(tapID, &addr, 0, nil, &size, &asbd), L("Не вдалось прочитати формат звуку"))
         sampleRate = asbd.mSampleRate > 0 ? asbd.mSampleRate : 48_000
 
         let outputUID = try Self.defaultOutputUID()
@@ -64,14 +64,14 @@ final class SystemAudioTap {
             ]],
         ]
         var aggID = AudioObjectID(kAudioObjectUnknown)
-        try check(AudioHardwareCreateAggregateDevice(agg as CFDictionary, &aggID), "Не вдалось створити аудіопристрій")
+        try check(AudioHardwareCreateAggregateDevice(agg as CFDictionary, &aggID), L("Не вдалось створити аудіопристрій"))
         aggregateID = aggID
 
         let rate = sampleRate
         try check(AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { [weak self] _, input, _, _, _ in
             self?.handle(input, rate: rate)
-        }, "Не вдалось під'єднатися до звуку")
-        try check(AudioDeviceStart(aggregateID, procID), "Не вдалось почати слухати")
+        }, L("Не вдалось під'єднатися до звуку"))
+        try check(AudioDeviceStart(aggregateID, procID), L("Не вдалось почати слухати"))
         watchOutputChanges()
     }
 
@@ -143,11 +143,11 @@ final class SystemAudioTap {
                                               mScope: kAudioObjectPropertyScopeGlobal,
                                               mElement: kAudioObjectPropertyElementMain)
         try check(AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev),
-                  "Не знайдено пристрій виводу звуку")
+                  L("Не знайдено пристрій виводу звуку"))
         var uid: Unmanaged<CFString>?
         size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         addr.mSelector = kAudioDevicePropertyDeviceUID
-        try check(AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &uid), "Не вдалось прочитати пристрій виводу")
+        try check(AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &uid), L("Не вдалось прочитати пристрій виводу"))
         return uid!.takeRetainedValue() as String
     }
 

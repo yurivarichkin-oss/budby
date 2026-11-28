@@ -4,6 +4,7 @@ import Foundation
 enum Phrases {
     /// Привітання при запуску — залежно від часу доби.
     static func greeting(_ date: Date = Date()) -> String {
+        if AppLanguage.isEnglish { return EnglishPhrases.greeting(date) }
         let h = Calendar.current.component(.hour, from: date)
         let byTime: [String] = switch h {
         case 5..<12: ["доброго ранку!", "ранок! кава вже є?", "о, ранковий вайб", "прокидаємось разом?"]
@@ -16,7 +17,8 @@ enum Phrases {
         return (byTime + byTime + any).randomElement()!   // частіше — під час доби
     }
 
-    static let farewells = ["бувай!", "до зустрічі!", "піду подрімаю", "не забувай про мене",
+    static var farewells: [String] { AppLanguage.isEnglish ? EnglishPhrases.farewells : ukFarewells }
+    private static let ukFarewells = ["бувай!", "до зустрічі!", "піду подрімаю", "не забувай про мене",
                             "до скорого 👋", "вимикаюсь…", "було класно!"]
 
     /// Події, які робот інколи коментує.
@@ -28,6 +30,7 @@ enum Phrases {
     }
 
     static func line(for e: Event) -> String {
+        if AppLanguage.isEnglish { return EnglishPhrases.line(for: e) }
         let options: [String] = switch e {
         case .like: ["о, гарний вибір!", "і мені заходить ❤", "в колекцію!", "знав, що сподобається", "запам'ятав 😉"]
         case .unlike: ["ну гаразд", "прибрав", "не всі хіти вічні", "окей, без нього"]
@@ -62,5 +65,66 @@ enum Phrases {
         case .pausedAtClimax: ["ей!", "на самому піку?!", "серйозно?!", "аррр!", "ну навіщо?!", "це ж найкраще місце!"]
         }
         return options.randomElement()!
+    }
+}
+
+
+/// Репліки робота англійською — свої, живі варіанти, а не дослівний переклад.
+enum EnglishPhrases {
+    static func greeting(_ date: Date) -> String {
+        let byTime: [String] = switch Calendar.current.component(.hour, from: date) {
+        case 5..<12: ["good morning!", "morning! coffee yet?", "morning vibes", "waking up together?"]
+        case 12..<18: ["good afternoon!", "afternoon playlist?", "oh, you're back!", "what are we playing today?"]
+        case 18..<23: ["good evening!", "evening vibes?", "finally, evening", "time to unwind?"]
+        default: ["can't sleep?", "night session", "shh, everyone's asleep…", "a night listener!"]
+        }
+        let any = ["hi!", "oh, you're here!", "hey hey!", "let's go?", "missed you", "ready to groove!",
+                   "together again", "what are we listening to?", "hey!", "I'm here"]
+        return (byTime + byTime + any).randomElement()!
+    }
+
+    static let farewells = ["bye!", "see you!", "going for a nap", "don't forget me", "see you soon", "powering down…", "that was fun!"]
+
+    static func line(for e: Phrases.Event) -> String {
+        let options: [String] = switch e {
+        case .like: ["oh, great pick!", "I like it too", "into the collection!", "knew you'd like it", "noted"]
+        case .unlike: ["alright", "removed", "not every hit lasts", "okay, without it"]
+        case .quickSkip: ["not this one?", "okay, next", "next!", "let's find a better one", "didn't click, happens"]
+        case .shuffleOn: ["shuffle!", "let fate decide", "mixed it up", "surprises!"]
+        case .shuffleOff: ["in order", "as intended"]
+        case .repeatOne: ["again? me too", "on repeat!", "this one's worth it"]
+        case .repeatAll: ["round and round", "no stopping"]
+        case .louder: ["now we're talking!", "louder!", "it slaps!", "the neighbors will hear"]
+        case .quieter: ["shh…", "nice and quiet", "background is fine too"]
+        case .offline: ["packing it for the road", "saved", "it'll play without internet"]
+        case .settings: ["tweaking things?", "let's adjust", "changing something?"]
+        case .search: ["what are we looking for?", "let's find it", "go on"]
+        case .connected: ["oh, your music!", "I see your library", "now we're in sync"]
+        case .moodPicked(let m):
+            switch m {
+            case .energy: ["energy? here you go!", "let's fire it up!", "drive incoming"]
+            case .calm: ["calm… yes", "deep breath", "nice and soft"]
+            case .fun: ["vibe! let's go", "this'll be fun", "party!"]
+            case .focus: ["focus. I'll be quiet", "let's work", "no distractions"]
+            case .sad: ["it happens… I'm here", "let's be sad together", "quiet and honest"]
+            }
+        case .smartVolumeOn: ["climaxes at full power", "you'll feel the moment"]
+        case .pausedAtClimax: ["hey!", "right at the peak?!", "seriously?!", "argh!", "why?!", "that was the best part!"]
+        case .sleepTimer: ["okay, I'll lull the music", "I'll rock you to sleep", "falling asleep together?", "I'll turn it off softly"]
+        case .goodNight: ["good night", "sweet dreams", "sleep, me too", "see you in the morning", "shh… sleeping"]
+        case .repeatToday(let n): ["\(n) times today — love?", "this one again? I get it", "\(n) plays today! a hit", "this track is clearly in your heart"]
+        case .habit(let part, let genre):
+            ["your \(englishPart(part)) \(genre.lowercased()) again", "ah, \(englishPart(part)) \(genre.lowercased()) — a classic",
+             "I know your \(englishPart(part)) vibe"]
+        case .friday: ["weekend!", "Friday! let's groove?", "finally Friday", "week's done — music!"]
+        case .welcomeBack: ["oh, you're back!", "I was waiting", "welcome back!", "missed you already"]
+        case .weeklyReady: ["your week in music is ready — ⚙️ → Budby", "check your weekly summary in settings"]
+        case .morning: ["have an energetic morning!", "morning — music — coffee", "rise and shine!"]
+        }
+        return options.randomElement()!
+    }
+
+    private static func englishPart(_ uk: String) -> String {
+        switch uk { case "ранковий": "morning"; case "денний": "afternoon"; case "вечірній": "evening"; default: "late-night" }
     }
 }
