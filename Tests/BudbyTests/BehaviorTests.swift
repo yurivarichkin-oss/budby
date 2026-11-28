@@ -111,10 +111,15 @@ struct ListeningTests {
 
     @Test("Підсумок тижня: години, топ виконавців, нові треки")
     func week() {
+        // час — відносно «зараз», щоб тест не залежав від того, о котрій його запускають
+        func ago(_ days: Double, _ title: String, _ artist: String, _ genre: String) -> ListeningLog.Play {
+            .init(at: Date().addingTimeInterval(-days * 86_400 - 3600), title: title, artist: artist, genre: genre,
+                  seconds: 200, source: "test")
+        }
         var plays: [ListeningLog.Play] = []
-        for d in 0..<5 { plays.append(play(Double(d), 20, "Change", "Deftones", "Rock")) }
-        plays.append(play(1, 21, "Stan", "Eminem", "Hip-Hop/Rap"))
-        plays.append(play(30, 12, "Old", "Someone", "Pop"))   // місяць тому — не в тижні
+        for d in 0..<5 { plays.append(ago(Double(d), "Change", "Deftones", "Rock")) }
+        plays.append(ago(1, "Stan", "Eminem", "Hip-Hop/Rap"))
+        plays.append(ago(30, "Old", "Someone", "Pop"))   // місяць тому — не в тижні
         let w = ListeningLog(plays: plays).week()
         #expect(w.tracks == 6)
         #expect(w.topArtists.first?.0 == "Deftones")
