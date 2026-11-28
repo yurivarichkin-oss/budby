@@ -312,6 +312,7 @@ private struct BudbyTab: View {
                 }
                 .onChange(of: language) { _, l in if l != "uk" { language = "uk" } }   // інші мови — згодом
             }
+            WeekCard()
             let recent = RecentSettings.list(recentRaw)
             if !recent.isEmpty {
                 Text("Нещодавно змінені").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 2)
@@ -430,5 +431,57 @@ private struct SettingRow: View {
                 .toggleStyle(.switch).controlSize(.mini)
             }
         }
+    }
+}
+
+
+/// «Твій тиждень у музиці» — підсумок за 7 днів із журналу прослуховувань.
+private struct WeekCard: View {
+    private let w = ListeningLog.shared.week()
+
+    var body: some View {
+        card {
+            sectionTitle("Твій тиждень у музиці", "Останні 7 днів — у Budby, браузері й Spotify")
+            if w.tracks < 3 {
+                Text("Ще замало музики — послухай трохи, і тут з'явиться підсумок.")
+                    .font(.system(size: 11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 8) {
+                    stat(String(format: "%.1f", w.hours).replacingOccurrences(of: ".", with: ","), "год музики")
+                    stat("\(w.tracks)", "треків")
+                    stat("\(w.discoveries)", "нових")
+                }
+                if !w.topArtists.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Топ виконавці").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                        ForEach(Array(w.topArtists.enumerated()), id: \.offset) { i, a in
+                            HStack {
+                                Text("\(i + 1).").font(.system(size: 11).monospacedDigit()).foregroundStyle(.tertiary)
+                                Text(a.0).font(.system(size: 12, weight: i == 0 ? .semibold : .regular)).lineLimit(1)
+                                Spacer()
+                                Text("\(a.1)").font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                }
+                HStack(spacing: 12) {
+                    if let g = w.topGenre { fact("music.note", g) }
+                    if let d = w.busiestDay { fact("calendar", "найбільше — \(d)") }
+                }
+            }
+        }
+    }
+
+    private func stat(_ v: String, _ label: String) -> some View {
+        VStack(spacing: 1) {
+            Text(v).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(Design.mint)
+            Text(label).font(.system(size: 10)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+    }
+
+    private func fact(_ icon: String, _ text: String) -> some View {
+        Label(text, systemImage: icon).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
     }
 }
