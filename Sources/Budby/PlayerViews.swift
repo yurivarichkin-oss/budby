@@ -476,6 +476,7 @@ struct MiniPlayer: View {
 struct VolumeBar: View {
     @ObservedObject var face: FaceModel
     @ObservedObject var player: AppPlayer
+    @EnvironmentObject var sleep: SleepTimer
     @State private var external: Double = 50
     @State private var dragging = false
     @State private var lastSent = Date.distantPast
@@ -529,6 +530,28 @@ struct VolumeBar: View {
         }
     }
 
+    /// 🌙 Таймер сну: скільки лишилось — поруч із місяцем.
+    private var sleepMenu: some View {
+        Menu {
+            ForEach([15, 30, 45, 60, 90], id: \.self) { m in Button("\(m) хв") { sleep.set(minutes: m) } }
+            Button("Після цього треку") { sleep.setAfterTrack() }
+            if sleep.isActive { Divider(); Button("Вимкнути таймер") { sleep.cancel() } }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: sleep.isActive ? "moon.zzz.fill" : "moon.zzz")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(sleep.isActive ? Color(red: 0.72, green: 0.62, blue: 1) : .secondary)
+                if sleep.endDate != nil {
+                    Text(ExternalPlayerView.time(sleep.remaining)).font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+            .frame(minWidth: 26, minHeight: 26)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .help(sleep.isActive ? "Таймер сну увімкнено" : "Таймер сну")
+    }
+
     private func row<Extra: View>(_ value: Binding<Double>, range: ClosedRange<Double>,
                                   editing: @escaping (Bool) -> Void = { _ in },
                                   @ViewBuilder extra: () -> Extra) -> some View {
@@ -537,6 +560,7 @@ struct VolumeBar: View {
             Slider(value: value, in: range, onEditingChanged: editing).controlSize(.mini)
             Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
             extra()
+            sleepMenu
         }
         .padding(.horizontal, Design.inset)
     }

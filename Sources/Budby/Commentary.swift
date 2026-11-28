@@ -23,6 +23,7 @@ enum Phrases {
     enum Event {
         case like, unlike, quickSkip, shuffleOn, shuffleOff, repeatOne, repeatAll
         case louder, quieter, offline, settings, search, connected, moodPicked(MixMood), smartVolumeOn, pausedAtClimax
+        case sleepTimer, goodNight
     }
 
     static func line(for e: Event) -> String {
@@ -49,6 +50,8 @@ enum Phrases {
             case .sad: ["буває… я поруч", "посумуємо разом", "тихо й щиро"]
             }
         case .smartVolumeOn: ["кульмінації — на максимум", "відчуєш момент"]
+        case .sleepTimer: ["добре, приспатиму музику", "заколисаю тебе", "засинаємо разом?", "тихенько вимкну"]
+        case .goodNight: ["надобраніч", "солодких снів", "спи, я теж", "бувай до ранку", "тсс… сплю"]
         case .pausedAtClimax: ["ей!", "на самому піку?!", "серйозно?!", "аррр!", "ну навіщо?!", "це ж найкраще місце!"]
         }
         return options.randomElement()!

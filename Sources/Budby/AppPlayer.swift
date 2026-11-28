@@ -108,6 +108,15 @@ final class AppPlayer: ObservableObject {
 
     /// Почали грати в Budby (щоб поставити браузер на паузу й показати вкладку «Budby»).
     var onStartedPlaying: (() -> Void)?
+    // MARK: таймер сну
+    /// 0…1 — таймер сну приглушує гучність в останню хвилину.
+    var sleepFade: Double = 0
+    /// Зупинитися, коли дограє поточний трек.
+    var stopAfterCurrent = false
+    var onQueueEndedForSleep: (() -> Void)?
+
+    func pauseForSleep() { player.pause() }
+
     /// Подія для коментаря робота (лайк, пропуск, перемішування…).
     var onEvent: ((Phrases.Event) -> Void)?
     /// Змінилось підсилення кульмінації 0…1 (робот «збуджується»).
@@ -439,6 +448,12 @@ final class AppPlayer: ObservableObject {
 
     /// auto — трек дограв сам (тоді «повтор одного» грає його знову).
     func next(auto: Bool = false) {
+        if auto && stopAfterCurrent {   // таймер сну «після цього треку»
+            stopAfterCurrent = false
+            player.pause(); seek(0)
+            onQueueEndedForSleep?()
+            return
+        }
         if !auto, duration > 0, position < 25 { onEvent?(.quickSkip) }   // пропустив на самому початку
         guard let n = nextIndex(auto: auto) else {
             // черга скінчилась без повтору — зупиняємось на початку останнього треку
@@ -607,7 +622,7 @@ final class AppPlayer: ObservableObject {
             f.player.volume = f.from * Float(cos(k * .pi / 2))
             if k >= 1 { f.player.pause(); f.player.replaceCurrentItem(with: nil); fading = nil; fadeStart = nil }
         }
-        player.volume = target
+        player.volume = target * Float(1 - sleepFade)
         let b = gainDb / ClimaxAnalyzer.maxBoostDb
         if abs(b - boost) > 0.02 || (b == 0 && boost != 0) { boost = b; onBoost?(b) }
     }
