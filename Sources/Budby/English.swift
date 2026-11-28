@@ -1,6 +1,17 @@
 /// Англійський переклад інтерфейсу: український текст → англійський.
 enum English {
     static let strings: [String: String] = [
+        "Оновлення": "Updates",
+        "Budby %@ · yt-dlp %@": "Budby %@ · yt-dlp %@",
+        "Доступна версія %@": "Version %@ is available",
+        "Оновити": "Update",
+        "Завантажую оновлення…": "Downloading the update…",
+        "Перевірити зараз": "Check now",
+        "Перевіряти автоматично (раз на добу)": "Check automatically (once a day)",
+        "остання версія": "up to date",
+        "Не вдалось перевірити оновлення": "Couldn't check for updates",
+        "Немає доступу до теки з Budby — перенеси його в «Програми»": "Can't write to Budby's folder — move it to Applications",
+        "Контрольна сума не збігається — оновлення скасовано": "Checksum mismatch — update cancelled",
         " / %@ ГБ": " / %@ GB",
         "%@ (код %@)": "%@ (code %@)",
         "%@ ГБ": "%@ GB",

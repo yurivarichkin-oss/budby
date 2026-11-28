@@ -58,7 +58,8 @@ enum YTDLP {
               fm.fileExists(atPath: src.appendingPathComponent("yt-dlp_macos").path) else { return }
         let dst = supportDir.appendingPathComponent("yt-dlp")
         let version = { (dir: URL) in try? String(contentsOf: dir.appendingPathComponent("VERSION"), encoding: .utf8) }
-        guard version(src) != version(dst) else { return }
+        // лише якщо вкладений новіший — інакше не затираємо вже оновлений автоматично
+        if let installed = version(dst), let bundled = version(src), !Updater.isNewer(bundled, than: installed) { return }
         try? fm.createDirectory(at: supportDir, withIntermediateDirectories: true)
         try? fm.removeItem(at: dst)
         guard (try? fm.copyItem(at: src, to: dst)) != nil else { return }
@@ -66,6 +67,34 @@ enum YTDLP {
             removexattr(dst.path, "com.apple.quarantine", 0)
             for case let rel as String in e { removexattr(dst.appendingPathComponent(rel).path, "com.apple.quarantine", 0) }
         }
+    }
+
+    /// Версія yt-dlp у теці підтримки (вкладений або оновлений).
+    static var installedVersion: String? {
+        try? String(contentsOf: supportDir.appendingPathComponent("yt-dlp/VERSION"), encoding: .utf8)
+    }
+
+    /// Замінити yt-dlp новою офіційною збіркою (zip «onedir»): розпаковуємо поруч і підміняємо одним кроком.
+    static func replace(withZip zip: URL, version: String) -> Bool {
+        let fm = FileManager.default
+        let dst = supportDir.appendingPathComponent("yt-dlp"), tmp = supportDir.appendingPathComponent("yt-dlp.new")
+        let old = supportDir.appendingPathComponent("yt-dlp.old")
+        try? fm.removeItem(at: tmp); try? fm.removeItem(at: old)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        p.arguments = ["-x", "-k", zip.path, tmp.path]
+        guard (try? p.run()) != nil else { return false }
+        p.waitUntilExit()
+        guard p.terminationStatus == 0, fm.isExecutableFile(atPath: tmp.appendingPathComponent("yt-dlp_macos").path) else { return false }
+        try? version.write(to: tmp.appendingPathComponent("VERSION"), atomically: true, encoding: .utf8)
+        if fm.fileExists(atPath: dst.path) { try? fm.moveItem(at: dst, to: old) }
+        guard (try? fm.moveItem(at: tmp, to: dst)) != nil else {
+            try? fm.moveItem(at: old, to: dst)   // не вдалось — повертаємо як було
+            return false
+        }
+        try? fm.removeItem(at: old)
+        try? fm.removeItem(at: zip)
+        return true
     }
 
     /// Запуск yt-dlp; повертає stdout.

@@ -187,3 +187,25 @@ struct LanguageTests {
         #expect(RecentSettings.list("smartVolume,cacheLimit,bogus") == [.smartVolume, .cacheLimit])
     }
 }
+
+@Suite("Оновлення")
+struct UpdaterTests {
+    @Test("Порівняння версій Budby і yt-dlp")
+    func versions() {
+        #expect(Updater.isNewer("1.0.1", than: "1.0.0"))
+        #expect(Updater.isNewer("1.0.10", than: "1.0.9"))
+        #expect(Updater.isNewer("2.0", than: "1.9.9"))
+        #expect(!Updater.isNewer("1.0.0", than: "1.0.0"))
+        #expect(!Updater.isNewer("1.0", than: "1.0.0"))
+        #expect(Updater.isNewer("2026.12.01", than: "2026.11.23"))
+        #expect(!Updater.isNewer("2026.11.23", than: "2026.11.23"))
+    }
+
+    @Test("Контрольна сума файлу (SHA-256)")
+    func checksum() throws {
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent("budby-sum-\(UUID())")
+        try Data("budby".utf8).write(to: f)
+        defer { try? FileManager.default.removeItem(at: f) }
+        #expect(try Updater.sha256(f) == "3d17a083e635cc8204a4fe456ccc28c37dbd9618f743a15fe12f6563f757e4d6")
+    }
+}

@@ -311,6 +311,7 @@ private struct BudbyTab: View {
                 }
 
             }
+            UpdateCard()
             WeekCard()
             let recent = RecentSettings.list(recentRaw)
             if !recent.isEmpty {
@@ -482,5 +483,48 @@ private struct WeekCard: View {
 
     private func fact(_ icon: String, _ text: String) -> some View {
         Label(text, systemImage: icon).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+    }
+}
+
+
+/// «Оновлення»: поточна версія, перевірка, кнопка «Оновити», автоматично чи ні; версія yt-dlp.
+private struct UpdateCard: View {
+    @EnvironmentObject var updater: Updater
+
+    var body: some View {
+        card {
+            HStack {
+                sectionTitle(L("Оновлення"), L("Budby %@ · yt-dlp %@", Updater.currentVersion, updater.ytdlpVersion))
+                Spacer()
+                status
+            }
+            if case .available(let r) = updater.state {
+                Text(L("Доступна версія %@", r.version)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Design.mint)
+                if !r.notes.isEmpty {
+                    Text(r.notes).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(L("Оновити")) { Task { await updater.install() } }.buttonStyle(.glassProminent)
+            } else if case .downloading(let p) = updater.state {
+                ProgressView(value: p).controlSize(.small)
+                Text(L("Завантажую оновлення…")).font(.system(size: 10)).foregroundStyle(.secondary)
+            } else {
+                TextAction(L("Перевірити зараз")) { Task { await updater.check() } }
+            }
+            Toggle(isOn: $updater.automatic) {
+                Text(L("Перевіряти автоматично (раз на добу)")).font(.system(size: 11))
+            }
+            .toggleStyle(.switch).controlSize(.mini)
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        switch updater.state {
+        case .checking, .installing: ProgressView().controlSize(.mini)
+        case .upToDate: Label(L("остання версія"), systemImage: "checkmark.circle.fill")
+            .font(.system(size: 10, weight: .semibold)).foregroundStyle(Design.mint)
+        case .failed(let m): Text(m).font(.system(size: 10)).foregroundStyle(.orange).lineLimit(2)
+        default: EmptyView()
+        }
     }
 }

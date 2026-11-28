@@ -65,6 +65,7 @@ final class TrayController: NSObject {
     private let local: LocalLibrary
     private let sleep: SleepTimer
     private let lyrics: Lyrics
+    private let updater: Updater
     private let state = PanelState()
     private lazy var panel: FacePanel = {
         let p = FacePanel()
@@ -72,6 +73,7 @@ final class TrayController: NSObject {
             .environmentObject(player)
             .environmentObject(sleep)
             .environmentObject(lyrics)
+            .environmentObject(updater)
             .environmentObject(local))
         return p
     }()
@@ -79,7 +81,9 @@ final class TrayController: NSObject {
     private var cursorTimer: Timer?
     private var isOpen = false
 
-    init(face: FaceModel, player: AppPlayer, spotify: SpotifyLibrary, local: LocalLibrary, sleep: SleepTimer, lyrics: Lyrics) {
+    init(face: FaceModel, player: AppPlayer, spotify: SpotifyLibrary, local: LocalLibrary, sleep: SleepTimer, lyrics: Lyrics,
+         updater: Updater) {
+        self.updater = updater
         self.sleep = sleep
         self.lyrics = lyrics
         self.face = face

@@ -39,7 +39,7 @@ Budby is a menu-bar music companion for macOS. A glowing robot face sits next to
 
 ## Install
 
-1. Download **`Budby-1.0.0.dmg`** from [Releases](../../releases).
+1. Download **`Budby-1.0.1.dmg`** from [Releases](../../releases).
 2. Open it and **drag Budby onto Applications**.
 3. Open Budby from Applications. Budby is free and isn't signed with a paid Apple Developer ID, so the first time macOS says it *can't verify the developer*. That's expected:
    - click **Done** (don't move it to the Bin);
@@ -124,7 +124,7 @@ Tests/BudbyTests/                                       unit tests
 - **мова**: українська й англійська.
 
 **Встановлення:**
-1. Завантаж **`Budby-1.0.0.dmg`** з [Releases](../../releases).
+1. Завантаж **`Budby-1.0.1.dmg`** з [Releases](../../releases).
 2. Відкрий його й **перетягни Budby у «Програми»**.
 3. Запусти Budby з «Програм». Budby безкоштовний і не підписаний платним сертифікатом Apple, тож першого разу macOS скаже, що *не може перевірити розробника*. Так і має бути:
    - натисни **«Готово»** (не переміщуй у Смітник);
