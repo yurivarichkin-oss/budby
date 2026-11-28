@@ -126,7 +126,7 @@ enum Recommender {
     }
 
     /// Не більше 2 треків одного виконавця, і не підряд; 30 треків.
-    private static func diverse(_ sorted: [LibraryTrack]) -> [LibraryTrack] {
+    static func diverse(_ sorted: [LibraryTrack]) -> [LibraryTrack] {
         var perArtist: [String: Int] = [:]
         let ranked = sorted.filter {
             let a = $0.artist?.lowercased() ?? ""

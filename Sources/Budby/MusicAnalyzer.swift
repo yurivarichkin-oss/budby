@@ -37,6 +37,11 @@ final class MusicAnalyzer {
     private var ringPos = 0
     private var prevLogMag: [Float]
     private var binWeight: [Float] = []
+    // буфери FFT виділені заздалегідь — аудіопотік не має виділяти пам'ять щокадру
+    private var fftIn = [Float](repeating: 0, count: 1024)
+    private var fftRe = [Float](repeating: 0, count: 512)
+    private var fftIm = [Float](repeating: 0, count: 512)
+    private var fftMag = [Float](repeating: 0, count: 512)
 
     // історія ударів (~10 с) і накопичена «карта темпів»
     private var onset: [Double] = []
@@ -140,22 +145,20 @@ final class MusicAnalyzer {
 
     /// Наскільки різко «спалахнув» спектр: сума зростань логарифмічних амплітуд.
     private func spectralFlux() -> Double {
-        var x = [Float](repeating: 0, count: fftN)
-        for i in 0..<fftN { x[i] = ring[(ringPos + i) % fftN] * window[i] }
-        var re = [Float](repeating: 0, count: fftN / 2), im = [Float](repeating: 0, count: fftN / 2)
-        var mags = [Float](repeating: 0, count: fftN / 2)
-        re.withUnsafeMutableBufferPointer { rp in
-            im.withUnsafeMutableBufferPointer { ip in
+        for i in 0..<fftN { fftIn[i] = ring[(ringPos + i) % fftN] * window[i] }
+        fftRe.withUnsafeMutableBufferPointer { rp in
+            fftIm.withUnsafeMutableBufferPointer { ip in
                 var split = DSPSplitComplex(realp: rp.baseAddress!, imagp: ip.baseAddress!)
-                x.withUnsafeMutableBufferPointer { xp in
+                fftIn.withUnsafeMutableBufferPointer { xp in
                     xp.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: fftN / 2) {
                         vDSP_ctoz($0, 2, &split, 1, vDSP_Length(fftN / 2))
                     }
                 }
                 vDSP_fft_zrip(fft, &split, 1, 10, FFTDirection(FFT_FORWARD))
-                vDSP_zvabs(&split, 1, &mags, 1, vDSP_Length(fftN / 2))
+                fftMag.withUnsafeMutableBufferPointer { mp in vDSP_zvabs(&split, 1, mp.baseAddress!, 1, vDSP_Length(fftN / 2)) }
             }
         }
+        let mags = fftMag
         var flux: Float = 0
         for k in 1..<fftN / 2 {
             let lm = log1pf(100 * mags[k] / Float(fftN))

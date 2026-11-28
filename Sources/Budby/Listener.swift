@@ -77,7 +77,6 @@ final class Listener {
     private var lastBeatTime = Date.distantPast
     private var energy = 0.3
     private var trackStart = Date()
-    private var lastDebug = Date.distantPast
     private var lastLog = Date.distantPast
     private var lastLatencyLog = Date.distantPast
     private lazy var logFile: FileHandle? = Self.openLog()
@@ -133,13 +132,8 @@ final class Listener {
             next = .happy
         }
 
-        if now.timeIntervalSince(lastDebug) > 0.25 {
-            lastDebug = now
-            face.debug = silent ? L("тиша") : String(
-                format: L("♩ %.0f BPM · ритм %.2f · %@ · енергія %.2f · %.0f дБ"),
-                s.bpm, s.beatStrength, s.key, energy, s.loudnessDb)
-        }
-        if now.timeIntervalSince(lastLog) >= 1 {
+        // журнал аналізу — лише для налаштування (defaults write app.budby.player debugLog -bool YES)
+        if Self.debugLog, now.timeIntervalSince(lastLog) >= 1 {
             lastLog = now
             writeLog(String(format: "db=%.1f bpm=%.1f rhythm=%.2f bright=%.3f key=%@ minor=%+.3f raw=%.2f energy=%.2f next=%@ mood=%@ auto=%@ track=%@ genre=%@",
                             s.loudnessDb, s.bpm, s.beatStrength, s.brightness, s.key, s.minorness, rawEnergy, energy,
@@ -198,6 +192,8 @@ final class Listener {
     }
 
     private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
+
+    private static let debugLog = UserDefaults.standard.bool(forKey: "debugLog")
 
     // MARK: - Підспівування (за таймінгом тексту пісні)
 

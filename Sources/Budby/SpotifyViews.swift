@@ -1,6 +1,5 @@
 import SwiftUI
 
-private let mint = Color(red: 0.45, green: 0.95, blue: 0.9)
 
 /// Вкладка «Spotify»: пульт застосунку Spotify + бібліотека + єдиний пошук.
 struct SpotifyView: View {
@@ -62,7 +61,7 @@ struct SpotifyView: View {
                         .onSubmit { lib.openSearch(query) }
                     if !query.isEmpty {
                         Button { lib.openSearch(query) } label: {
-                            Image(systemName: "arrow.up.right.circle.fill").font(.system(size: 13)).foregroundStyle(mint)
+                            Image(systemName: "arrow.up.right.circle.fill").font(.system(size: 13)).foregroundStyle(Design.mint)
                                 .frame(width: 26, height: 26)
                         }
                         .buttonStyle(.budby)
@@ -99,7 +98,7 @@ struct SpotifyView: View {
             Button(L("Відкрити Spotify for Developers")) {
                 NSWorkspace.shared.open(URL(string: "https://developer.spotify.com/dashboard")!)
             }
-            .buttonStyle(.budby).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
+            .buttonStyle(.budby).font(.system(size: 11, weight: .semibold)).foregroundStyle(Design.mint)
             HStack {
                 TextField("Client ID", text: $clientID)
                     .textFieldStyle(.plain).font(.system(size: 12, design: .monospaced))
@@ -280,7 +279,7 @@ struct OnboardingView: View {
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
-                else if connected { Image(systemName: "checkmark.circle.fill").foregroundStyle(mint) }
+                else if connected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Design.mint) }
                 else { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
             }
             .padding(12)

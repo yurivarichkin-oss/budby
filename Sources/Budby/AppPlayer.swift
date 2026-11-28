@@ -516,7 +516,8 @@ final class AppPlayer: ObservableObject {
         buffering = true
         climax = nil
         onTrackChange?(t)
-        Task {
+        Task { [weak self] in
+            guard let self else { return }
             do {
                 // на диску — грає миттєво; інакше — потік, а файл качаємо паралельно
                 // свій файл на Mac → завантажене Budby → потік
@@ -526,7 +527,7 @@ final class AppPlayer: ObservableObject {
                 guard current?.id == t.id else { return }   // поки чекали — перемкнули
                 if local == nil {
                     Task {
-                        if let f = await store.fetch(t.id, urgent: true) { await self.trackReady(t.id, f) }
+                        if let f = await self.store.fetch(t.id, urgent: true) { await self.trackReady(t.id, f) }
                     }
                 }
                 let item = AVPlayerItem(url: url)

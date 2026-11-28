@@ -26,6 +26,13 @@ struct NowPlayingTrack: Equatable {
 
     var display: String { artist.map { "\(title) — \($0)" } ?? title }
 
+    /// Те саме, що вже показано (позиція йде, як і очікувалось) — не варто оновлювати інтерфейс.
+    func sameState(as o: NowPlayingTrack) -> Bool {
+        title == o.title && artist == o.artist && isPlaying == o.isPlaying && volume == o.volume
+            && genre == o.genre && knownMusic == o.knownMusic && artwork == o.artwork && duration == o.duration
+            && abs(livePosition(at: o.positionAt) - o.position) < 1.5
+    }
+
     /// Поточна позиція з урахуванням часу, що минув від останнього опитування.
     func livePosition(at now: Date = Date()) -> Double {
         guard duration > 0 else { return 0 }
@@ -167,7 +174,13 @@ final class NowPlaying {
         DispatchQueue.main.async { [weak self] in self?.onHint?(h) }
     }
 
+    private var lastPublished: NowPlayingTrack?
+
     private func publish(_ t: NowPlayingTrack?) {
+        // нічого не змінилось — інтерфейс не чіпаємо
+        if let t, let last = lastPublished, last.sameState(as: t) { return }
+        if t == nil && lastPublished == nil { return }
+        lastPublished = t
         DispatchQueue.main.async { [weak self] in self?.onChange?(t) }
     }
 

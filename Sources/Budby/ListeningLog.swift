@@ -15,6 +15,13 @@ final class ListeningLog {
     static let shared = ListeningLog()
     private let url = YTDLP.supportDir.appendingPathComponent("listening.json")
     private(set) var plays: [Play] = []
+    private var persist = true
+
+    /// Для тестів: журнал у пам'яті, без читання й запису на диск.
+    init(plays: [Play]) {
+        self.plays = plays
+        persist = false
+    }
     private var current: (play: Play, started: Date)?
 
     init() {
@@ -39,7 +46,7 @@ final class ListeningLog {
         // зберігаємо останні ~90 днів
         let cutoff = Date().addingTimeInterval(-90 * 86_400)
         plays.removeAll { $0.at < cutoff }
-        if let d = try? JSONEncoder().encode(plays) { try? d.write(to: url) }
+        if persist, let d = try? JSONEncoder().encode(plays) { try? d.write(to: url) }
     }
 
     // MARK: - Звички

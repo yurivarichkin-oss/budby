@@ -1,6 +1,5 @@
 import SwiftUI
 
-private let mint = Color(red: 0.45, green: 0.95, blue: 0.9)
 
 /// Налаштування Budby: облікові записи, сховище, відтворення.
 struct SettingsView: View {
@@ -123,7 +122,7 @@ private struct AccountsTab: View {
                         spotify.startFullSetup()
                         DispatchQueue.main.async { face.playerTab = .spotify }   // вкладка з'явиться після зміни стану
                     }
-                        .buttonStyle(.budby).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
+                        .buttonStyle(.budby).font(.system(size: 11, weight: .semibold)).foregroundStyle(Design.mint)
                 }
             }
         }
@@ -132,7 +131,7 @@ private struct AccountsTab: View {
     private func status(_ ok: Bool, _ busy: Bool) -> some View {
         Group {
             if busy { ProgressView().controlSize(.mini) }
-            else if ok { Label(L("під'єднано"), systemImage: "checkmark.circle.fill").foregroundStyle(mint) }
+            else if ok { Label(L("під'єднано"), systemImage: "checkmark.circle.fill").foregroundStyle(Design.mint) }
             else { Text(L("не під'єднано")).foregroundStyle(.secondary) }
         }
         .font(.system(size: 10, weight: .semibold))
@@ -165,14 +164,14 @@ private struct StorageUsage: View {
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { g in
                 HStack(spacing: 2) {
-                    Capsule().fill(mint).frame(width: max(s.offlineBytes > 0 ? 3 : 0, g.size.width * Double(s.offlineBytes) / total))
+                    Capsule().fill(Design.mint).frame(width: max(s.offlineBytes > 0 ? 3 : 0, g.size.width * Double(s.offlineBytes) / total))
                     Capsule().fill(.white.opacity(0.45)).frame(width: max(s.cacheBytes > 0 ? 3 : 0, g.size.width * Double(s.cacheBytes) / total))
                     Capsule().fill(.white.opacity(0.08))
                 }
             }
             .frame(height: 8)
             HStack(spacing: 12) {
-                legend(mint, L("Офлайн"), size(s.offlineBytes) + (player.smartDownload ? L(" / %@ ГБ", "\(player.smartLimitGB)") : ""))
+                legend(Design.mint, L("Офлайн"), size(s.offlineBytes) + (player.smartDownload ? L(" / %@ ГБ", "\(player.smartLimitGB)") : ""))
                 legend(.white.opacity(0.45), L("Тимчасове"), size(s.cacheBytes) + (player.cacheLimitGB > 0 ? L(" / %@ ГБ", "\(player.cacheLimitGB)") : ""))
                 Spacer()
                 Text(L("Вільно %@", "\(size(s.freeBytes))")).font(.system(size: 10)).foregroundStyle(.tertiary)
@@ -245,7 +244,7 @@ private struct OfflineManager: View {
         let prog = player.offlineProgress[p.id]
         return HStack(spacing: 8) {
             Image(systemName: prog == nil ? "arrow.down.circle.fill" : "arrow.down.circle")
-                .foregroundStyle(mint).font(.system(size: 13))
+                .foregroundStyle(Design.mint).font(.system(size: 13))
             VStack(alignment: .leading, spacing: 1) {
                 Text(L(p.title)).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 if let prog {

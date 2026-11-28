@@ -10,5 +10,11 @@ let package = Package(
             path: "Sources/Budby",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        .testTarget(
+            name: "BudbyTests",
+            dependencies: ["Budby"],
+            path: "Tests/BudbyTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

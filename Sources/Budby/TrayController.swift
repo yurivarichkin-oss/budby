@@ -18,6 +18,9 @@ struct TrayFace: View {
         }
         .frame(width: Layout.trayFace.width, height: Layout.trayFace.height)
         .animation(.spring(response: 0.35, dampingFraction: 0.7), value: face.isDetached)
+        // спокійний робот у треї — кліпання й погляди без плавної анімації: macOS робить знімок іконки
+        // для кожного кадру (дзеркала рядка меню на інших екранах), тож так у рази дешевше
+        .transaction { if !face.lively && !face.isDetached { $0.animation = nil } }
     }
 }
 
@@ -143,6 +146,7 @@ final class TrayController: NSObject {
         state.iconCenter = CGPoint(x: icon.midX - frame.minX, y: Layout.trayFace.height / 2 + 2)
         state.topInset = 6
         state.expanded = false
+        state.visible = true
 
         panel.setFrame(frame, display: true)
         panel.orderFrontRegardless()
@@ -183,6 +187,7 @@ final class TrayController: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { [self] in
             guard !isOpen else { return }
             panel.orderOut(nil)
+            state.visible = false   // схована панель нічого не малює
             face.isDetached = false   // голова повертається на місце
         }
     }
@@ -212,7 +217,7 @@ final class TrayController: NSObject {
     /// Картка в координатах вікна панелі (початок — знизу зліва).
     private var cardRect: NSRect {
         let size = Layout.panelSize, card = Layout.card
-        let h = PanelState.cardHeight(extras: state.extrasOpen, appTab: state.appTab)
+        let h = Layout.card.height
         return NSRect(x: (size.width - card.width) / 2, y: size.height - state.topInset - h,
                       width: card.width, height: h)
     }

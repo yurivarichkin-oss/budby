@@ -12,6 +12,11 @@ final class KeyDetector {
     private let window: [Float]
     private var binPC: [Int] = []      // номер ноти (0…11) для кожного біна, -1 — поза діапазоном
     private var rate: Double = 0
+    // буфери FFT виділені заздалегідь
+    private var fftIn = [Float](repeating: 0, count: 1 << 12)
+    private var fftRe = [Float](repeating: 0, count: 1 << 11)
+    private var fftIm = [Float](repeating: 0, count: 1 << 11)
+    private var fftMag = [Float](repeating: 0, count: 1 << 11)
 
     /// Накопичена хрома з повільним «забуванням» (~12 с), щоб стежити за поточним треком.
     private(set) var chroma = [Double](repeating: 0, count: 12)
@@ -51,21 +56,21 @@ final class KeyDetector {
     }
 
     private func analyze() {
-        var x = vDSP.multiply(buf, window)
-        var re = [Float](repeating: 0, count: n / 2), im = [Float](repeating: 0, count: n / 2)
-        var mags = [Float](repeating: 0, count: n / 2)
-        re.withUnsafeMutableBufferPointer { rp in
-            im.withUnsafeMutableBufferPointer { ip in
+        vDSP.multiply(buf, window, result: &fftIn)
+        let half = n / 2
+        fftRe.withUnsafeMutableBufferPointer { rp in
+            fftIm.withUnsafeMutableBufferPointer { ip in
                 var split = DSPSplitComplex(realp: rp.baseAddress!, imagp: ip.baseAddress!)
-                x.withUnsafeMutableBufferPointer { xp in
-                    xp.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: n / 2) {
-                        vDSP_ctoz($0, 2, &split, 1, vDSP_Length(n / 2))
+                fftIn.withUnsafeMutableBufferPointer { xp in
+                    xp.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: half) {
+                        vDSP_ctoz($0, 2, &split, 1, vDSP_Length(half))
                     }
                 }
                 vDSP_fft_zrip(fft, &split, 1, log2n, FFTDirection(FFT_FORWARD))
-                vDSP_zvabs(&split, 1, &mags, 1, vDSP_Length(n / 2))
+                fftMag.withUnsafeMutableBufferPointer { mp in vDSP_zvabs(&split, 1, mp.baseAddress!, 1, vDSP_Length(half)) }
             }
         }
+        let mags = fftMag
         var frame = [Double](repeating: 0, count: 12)
         var total = 0.0
         for k in 1..<n / 2 where binPC[k] >= 0 {

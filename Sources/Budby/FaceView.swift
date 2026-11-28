@@ -51,7 +51,8 @@ struct FaceView: View {
     var compact = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: compact ? 1 / 30 : nil)) { ctx in
+        // у треї: 30 кадрів/с, коли щось рухається; спокійний робот — без покадрового малювання
+        TimelineView(.animation(minimumInterval: compact ? 1 / 30 : nil, paused: compact && !face.lively)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             GeometryReader { geo in
                 content(t: t, size: geo.size)
@@ -155,8 +156,9 @@ struct FaceView: View {
             }
             .frame(width: eyeW * 2 + gap, height: eyeH)
             .foregroundStyle(glow)
-            .shadow(color: glow.opacity(min(1, 0.75 + 0.25 * level + 0.3 * punch)), radius: compact ? 1.5 : H * (0.06 + 0.04 * level + 0.03 * punch))
-            .shadow(color: glow.opacity(min(1, 0.35 + 0.4 * level + 0.3 * hype)), radius: compact ? 3 : H * (0.14 + 0.12 * level + 0.1 * hype))
+            // сяйво — лише у великій панелі (у треї на 18 pt його не видно, а малювати найдорожче)
+            .shadow(color: glow.opacity(compact ? 0 : min(1, 0.75 + 0.25 * level + 0.3 * punch)), radius: compact ? 0 : H * (0.06 + 0.04 * level + 0.03 * punch))
+            .shadow(color: glow.opacity(compact ? 0 : min(1, 0.35 + 0.4 * level + 0.3 * hype)), radius: compact ? 0 : H * (0.14 + 0.12 * level + 0.1 * hype))
             .scaleEffect((1 + 0.04 * level + 0.07 * hype) * pose.scale)
             .scaleEffect(x: 1, y: face.blink && live > 0.5 ? 0.08 : 1)
             .scaleEffect(x: pp.eyeSX, y: singPulse)

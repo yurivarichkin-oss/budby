@@ -88,7 +88,7 @@ struct ExternalPlayerView: View {
                     Circle().fill(Color.white.opacity(0.001))
                     Image(systemName: on ? "heart.fill" : "heart")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(on ? Color(red: 1, green: 0.4, blue: 0.55) : .secondary)
+                        .foregroundStyle(on ? Design.heart : .secondary)
                         .contentTransition(.symbolEffect(.replace))
                         .symbolEffect(.bounce, value: on)
                 }
@@ -322,7 +322,7 @@ struct AppPlayerView: View {
         return Button { player.toggleLike(t) } label: {
             Image(systemName: on ? "heart.fill" : "heart")
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(on ? Color(red: 1, green: 0.4, blue: 0.55) : .secondary)
+                .foregroundStyle(on ? Design.heart : .secondary)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: on)
                 .frame(width: size + 10, height: size + 10)
@@ -411,7 +411,7 @@ struct MiniPlayer: View {
             Spacer(minLength: 4)
             HStack(spacing: 2) {
                 if let liked = likeState {
-                    control(liked ? "heart.fill" : "heart", 13, tint: liked ? Color(red: 1, green: 0.4, blue: 0.55) : nil) { like() }
+                    control(liked ? "heart.fill" : "heart", 13, tint: liked ? Design.heart : nil) { like() }
                 }
                 control(playing ? "pause.fill" : "play.fill", 15) { act(.toggle) }
                     .disabled(source == .none && player.state != .ready)
@@ -516,7 +516,7 @@ struct VolumeBar: View {
                     Circle().fill(Color.white.opacity(0.001))
                     Image(systemName: "sparkles")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(player.smartVolume ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
+                        .foregroundStyle(player.smartVolume ? Design.mint : .secondary)
                         .scaleEffect(1 + 0.25 * player.boost)
                 }
                 .frame(width: 26, height: 26)
@@ -586,7 +586,6 @@ struct TransportBar: View {
     @ObservedObject var player: AppPlayer
     @State private var seekValue: Double = 0
     @State private var seeking = false
-    private let mint = Color(red: 0.45, green: 0.95, blue: 0.9)
 
     var body: some View {
         Group {
@@ -669,8 +668,8 @@ struct TransportBar: View {
                 ForEach(Array(c.segments.enumerated()), id: \.offset) { _, seg in
                     let x0 = seg.start / c.duration * geo.size.width, x1 = seg.end / c.duration * geo.size.width
                     Capsule()
-                        .fill(mint.opacity(0.75))
-                        .shadow(color: mint, radius: 2)
+                        .fill(Design.mint.opacity(0.75))
+                        .shadow(color: Design.mint, radius: 2)
                         .frame(width: max(2, x1 - x0), height: 2)
                         .offset(x: x0, y: 13)
                 }
@@ -696,7 +695,7 @@ struct TransportBar: View {
         ZStack {
             Circle().fill(Color.white.opacity(0.001))
             Image(systemName: s).font(.system(size: size, weight: .semibold))
-                .foregroundStyle(on ? mint : .primary)
+                .foregroundStyle(on ? Design.mint : .primary)
                 .contentTransition(.symbolEffect(.replace))
         }
         .frame(width: 34, height: 34)

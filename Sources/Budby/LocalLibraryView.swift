@@ -1,6 +1,5 @@
 import SwiftUI
 
-private let mint = Color(red: 0.45, green: 0.95, blue: 0.9)
 
 /// Вкладка «Бібліотека» (коли YouTube Music не під'єднаний): музика з Mac + завантажене раніше.
 struct LocalLibraryView: View {
@@ -164,7 +163,7 @@ struct LocalLibraryView: View {
     private func icon(_ s: String, _ size: CGFloat, on: Bool = false, action: @escaping () -> Void) -> some View {
         ZStack {
             Circle().fill(Color.white.opacity(0.001))
-            Image(systemName: s).font(.system(size: size, weight: .semibold)).foregroundStyle(on ? mint : .primary)
+            Image(systemName: s).font(.system(size: size, weight: .semibold)).foregroundStyle(on ? Design.mint : .primary)
         }
         .frame(width: 32, height: 32)
         .contentShape(Circle())

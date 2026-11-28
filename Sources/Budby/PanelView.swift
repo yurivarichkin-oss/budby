@@ -7,12 +7,9 @@ final class PanelState: ObservableObject {
     var iconCenter = CGPoint(x: Layout.panelSize.width / 2, y: 12)
     /// Відступ картки від верху панелі в розгорнутому стані.
     var topInset: CGFloat = 32
-    /// Розгорнуто «Настрій і демо» (картка вища).
-    var extrasOpen = false
-    var appTab = false
+    /// Панель на екрані (поки схована — нічого не малюємо, щоб не витрачати процесор).
+    @Published var visible = false
 
-    /// Розмір панелі сталий — однаковий на всіх вкладках, у налаштуваннях і на першому запуску.
-    static func cardHeight(extras: Bool = false, appTab: Bool = false) -> CGFloat { Layout.card.height }
 }
 
 enum Layout {
@@ -41,13 +38,16 @@ struct PanelView: View {
     @State private var cloudsToken = 0
     @State private var cloudsSlowFade = true
     var onQuit: () -> Void
-    @State private var showExtras = false
 
     private var expandedCard: CGSize {
         Layout.card
     }
 
     var body: some View {
+        if state.visible { content } else { Color.clear.frame(width: Layout.panelSize.width, height: Layout.panelSize.height) }
+    }
+
+    @ViewBuilder private var content: some View {
         let ex = state.expanded
         let cardSize = ex ? expandedCard : Layout.trayFace
         let faceSize = ex ? Layout.bigFace : Layout.trayFace
@@ -83,18 +83,12 @@ struct PanelView: View {
         }
         .frame(width: Layout.panelSize.width, height: Layout.panelSize.height)
         .id(language)   // інша мова — панель перемальовується з новими текстами
-        .onChange(of: face.playerTab, initial: true) { _, t in state.appTab = t != .browser }
         // вкладки лише під'єднаних сервісів; зникла поточна — переходимо на наявну
         .onChange(of: player.state, initial: true) { _, s in face.youtubeConnected = s != .disconnected }
         .onChange(of: tabsKey, initial: true) { _, _ in
             let tabs = visibleTabs
             if face.availableTabs != tabs { face.availableTabs = tabs }
             if !tabs.contains(face.playerTab) { face.playerTab = tabs.first ?? .browser }
-        }
-        .onChange(of: onboarded, initial: true) { _, o in if !o { state.appTab = true } }
-        .onChange(of: showSettings) { _, s in
-            state.appTab = s || face.playerTab != .browser
-            state.extrasOpen = false   // налаштування не збільшують вікно
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: face.playerTab)
     }
@@ -263,35 +257,4 @@ struct PanelView: View {
         }
     }
 
-    private func reactionChip(_ title: String, _ options: [Reaction]) -> some View {
-        Button { face.react(options) } label: {
-            Text(title).font(.system(size: 11)).padding(.horizontal, 8).padding(.vertical, 4)
-        }
-        .buttonStyle(.budby)
-        .glassEffect(.regular.interactive(), in: .capsule)
-    }
-
-    private func control(_ symbol: String, big: Bool = false) -> some View {
-        Button {} label: {
-            Image(systemName: symbol)
-                .font(.system(size: big ? 26 : 18, weight: .semibold))
-                .frame(width: big ? 52 : 36, height: big ? 52 : 36)
-        }
-        .buttonStyle(.budby)
-    }
-
-    private func moodChip(_ m: Mood) -> some View {
-        let on = face.mood == m
-        return Button { face.auto = false; face.setMood(m) } label: {
-            Text("\(m.emoji) \(m.title)")
-                .font(.system(size: 12, weight: on ? .semibold : .regular))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
-        }
-        .buttonStyle(.budby)
-        .glassEffect(on ? .regular.tint(m.style.color.opacity(0.45)).interactive() : .regular.interactive(),
-                     in: .capsule)
-    }
 }

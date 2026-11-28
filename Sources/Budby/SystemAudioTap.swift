@@ -25,7 +25,6 @@ final class SystemAudioTap {
     private var mono: [Float] = []
     private var outputListener: AudioObjectPropertyListenerBlock?
 
-    var analysisQueue: DispatchQueue { queue }
     /// Скільки звук «їде» від нас до вух (Bluetooth-навушники — 0,15–0,3 с).
     private(set) var outputLatency: Double = 0
 

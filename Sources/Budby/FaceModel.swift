@@ -1,32 +1,10 @@
 import SwiftUI
 
-/// Настрій робота. Пізніше його виставлятиме аналіз музики, зараз — демо-кнопки.
+/// Настрій робота — його виставляє аналіз музики (Listener).
 enum Mood: String, CaseIterable, Identifiable {
     case idle, happy, vibing, sad, sleepy, surprised
 
     var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .idle: L("Спокій")
-        case .happy: L("Радість")
-        case .vibing: L("Качає")
-        case .sad: L("Сум")
-        case .sleepy: L("Сонний")
-        case .surprised: L("Здивування")
-        }
-    }
-
-    var emoji: String {
-        switch self {
-        case .idle: "🙂"
-        case .happy: "😊"
-        case .vibing: "🎧"
-        case .sad: "🥺"
-        case .sleepy: "😴"
-        case .surprised: "😮"
-        }
-    }
 
     /// Як виглядають очі в цьому настрої.
     var style: EyeStyle {
@@ -61,8 +39,6 @@ final class FaceModel: ObservableObject {
     /// true — настрій визначає музика; false — вибрано вручну демо-кнопкою.
     @Published var auto = true
     @Published var listenState: ListenState = .off
-    /// Рядок для налаштування: що зараз «чує» аналізатор.
-    @Published var debug = ""
     /// Що грає зараз (з браузера, Spotify чи Музики).
     @Published var nowPlaying: NowPlayingTrack?
     /// Яка вкладка плеєра показана в панелі.
@@ -128,6 +104,12 @@ final class FaceModel: ObservableObject {
     /// До цього часу не засинати (прокинувся через курсор, або курсор поруч).
     private(set) var awakeUntil = 0.0
     private var lastWakeTry = 0.0
+
+    /// Чи потрібна покадрова анімація (кивки, сценки, запуск/вимкнення, підспівування).
+    var isAnimatingFast: Bool { groove > 0.01 || reaction != nil || power != .on || singing > 0.05 || drowsy > 0 || climax > 0.01 }
+    /// Те саме, але опубліковане: у треї спокійний робот не перемальовується щокадру
+    /// (кліпання й погляди анімує сам SwiftUI в момент зміни).
+    @Published private(set) var lively = true
 
     /// Робот вільний: нічого не грає, нема сценок, запуску чи вимкнення.
     var isIdleForCursor: Bool {
@@ -353,6 +335,9 @@ final class FaceModel: ObservableObject {
             let strength = self.auto ? 0.55 + 0.6 * min(1, max(0, (self.energy - 0.4) / 0.4)) : 1
             let target: Double = self.mood == .vibing ? strength : 0
             self.groove += (target - self.groove) * 0.06
+            if self.groove < 0.001 { self.groove = 0 }
+            let l = self.isAnimatingFast
+            if l != self.lively { self.lively = l }
         }
     }
 

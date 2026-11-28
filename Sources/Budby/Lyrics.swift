@@ -80,7 +80,7 @@ final class Lyrics: ObservableObject {
     }
 
     /// «[01:23.45] текст» → рядки з часом.
-    static func parse(_ lrc: String) -> [Line] {
+    nonisolated static func parse(_ lrc: String) -> [Line] {
         var out: [Line] = []
         for raw in lrc.split(separator: "\n", omittingEmptySubsequences: false) {
             let s = String(raw)
@@ -94,12 +94,12 @@ final class Lyrics: ObservableObject {
     }
 
     /// Без «(Remastered 2011)», «(Official Video)», «[Live]», «- Remaster» тощо.
-    static func clean(_ t: String) -> String {
+    nonisolated static func clean(_ t: String) -> String {
         var s = t.replacingOccurrences(of: #"\s*[\(\[][^\)\]]*(remaster|official|video|audio|lyric|live|version|edit|mix|feat|ft\.)[^\)\]]*[\)\]]"#,
                                        with: "", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: #"\s+-\s+.*(remaster|version|edit).*$"#, with: "", options: [.regularExpression, .caseInsensitive])
         return s.trimmingCharacters(in: .whitespaces)
     }
 
-    private static func hash(_ s: String) -> UInt64 { s.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) } }
+    nonisolated private static func hash(_ s: String) -> UInt64 { s.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) } }
 }
