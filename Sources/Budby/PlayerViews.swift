@@ -60,16 +60,7 @@ struct ExternalPlayerView: View {
 
     private func header(_ np: NowPlayingTrack) -> some View {
         HStack(spacing: 12) {
-            AsyncImage(url: np.artwork) { img in
-                img.resizable().aspectRatio(contentMode: .fill)
-            } placeholder: {
-                ZStack {
-                    Color.white.opacity(0.08)
-                    Image(systemName: "music.note").foregroundStyle(.tertiary)
-                }
-            }
-            .frame(width: 54, height: 54)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Artwork(url: np.artwork, size: 54)
             .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -101,53 +92,6 @@ struct ExternalPlayerView: View {
                 .help(on ? "Прибрати з вподобаних" : "Вподобати в YouTube Music")
             }
         }
-    }
-
-    @ViewBuilder private func progress(_ np: NowPlayingTrack) -> some View {
-        if np.duration > 0 {
-            TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-                let pos = seeking ? seekValue : np.livePosition(at: ctx.date)
-                VStack(spacing: 2) {
-                    Slider(value: Binding(get: { pos }, set: { seekValue = $0 }), in: 0...np.duration) { editing in
-                        if editing { seekValue = pos; seeking = true } else {
-                            face.control(.seek(seekValue))
-                            seeking = false
-                        }
-                    }
-                    .controlSize(.mini)
-                    .disabled(!np.canControl)
-                    HStack {
-                        Text(Self.time(pos))
-                        Spacer()
-                        Text("-" + Self.time(np.duration - pos))
-                    }
-                    .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(.tertiary)
-                }
-            }
-        }
-    }
-
-    private func controls(_ np: NowPlayingTrack) -> some View {
-        HStack(spacing: 26) {
-            button("backward.fill", size: 18) { face.control(.previous) }
-            button(np.isPlaying ? "pause.fill" : "play.fill", size: 24, big: true) { face.control(.toggle) }
-            button("forward.fill", size: 18) { face.control(.next) }
-        }
-        .disabled(!np.canControl)
-        .opacity(np.canControl ? 1 : 0.4)
-    }
-
-    private func button(_ symbol: String, size: CGFloat, big: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: big ? 54 : 38, height: big ? 54 : 38)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(big ? .regular.interactive() : .identity, in: .circle)
     }
 
     static func time(_ s: Double) -> String {
@@ -206,11 +150,7 @@ struct AppPlayerView: View {
     private func nowPlaying(_ t: LibraryTrack) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
-                AsyncImage(url: t.thumbnail) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
-                    Color.white.opacity(0.08)
-                }
-                .frame(width: 50, height: 50)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Artwork(url: t.thumbnail, size: 50)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(t.title).font(.system(size: 14, weight: .semibold, design: .rounded)).lineLimit(1)
                     Text(t.artist ?? "").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
@@ -220,50 +160,6 @@ struct AppPlayerView: View {
                 heart(t, size: 15)
             }
         }
-    }
-
-    /// Кульмінації на прогрес-барі — світні відрізки.
-    @ViewBuilder private var climaxMarks: some View {
-        if player.smartVolume, let c = player.climax, c.duration > 0 {
-            GeometryReader { geo in
-                ForEach(Array(c.segments.enumerated()), id: \.offset) { _, seg in
-                    let x0 = seg.start / c.duration * geo.size.width, x1 = seg.end / c.duration * geo.size.width
-                    Capsule()
-                        .fill(Color(red: 0.45, green: 0.95, blue: 0.9).opacity(0.75))
-                        .shadow(color: Color(red: 0.45, green: 0.95, blue: 0.9), radius: 2)
-                        .frame(width: max(2, x1 - x0), height: 2)
-                        .offset(x: x0, y: geo.size.height - 2)
-                }
-            }
-            .frame(height: 4)
-            .offset(y: 3)
-            .allowsHitTesting(false)
-        }
-    }
-
-    private func small(_ symbol: String, on: Bool, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(on ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
-                .frame(width: 26, height: 26)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-    }
-
-    private func round(_ symbol: String, _ size: CGFloat, big: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: big ? 50 : 36, height: big ? 50 : 36)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(big ? .regular.interactive() : .identity, in: .circle)
     }
 
     // MARK: - Бібліотека
@@ -276,6 +172,8 @@ struct AppPlayerView: View {
                 } label: {
                     Label(player.selectedPlaylist?.title ?? "Плейлист", systemImage: "music.note.list")
                         .font(.system(size: 12, weight: .semibold))
+                        .frame(minHeight: 28)
+                        .contentShape(Rectangle())
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -295,9 +193,9 @@ struct AppPlayerView: View {
                         .animation(player.refreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default,
                                    value: player.refreshing)
                         .foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
+                        .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.budby)
                 .help("Оновити плейлист")
                 if let p = player.selectedPlaylist { offlineButton(p) }
             }
@@ -319,7 +217,7 @@ struct AppPlayerView: View {
                         Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(.tertiary)
                             .frame(width: 24, height: 24).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.budby)
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -336,7 +234,7 @@ struct AppPlayerView: View {
                         }
                     }
                 }
-                .frame(height: player.current == nil ? 230 : 150)
+                .frame(maxHeight: .infinity)
                 .onChange(of: player.current?.id) { _, id in
                     if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }
@@ -358,10 +256,10 @@ struct AppPlayerView: View {
                 }
             }
             .font(.system(size: 13))
-            .foregroundStyle(on ? Color(red: 0.45, green: 0.95, blue: 0.9) : .secondary)
-            .contentShape(Rectangle())
+            .foregroundStyle(on ? Design.mint : .secondary)
+            .frame(minWidth: 28, minHeight: 28)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.budby)
         .help(on ? "Плейлист збережено офлайн (натисни, щоб прибрати)" : "Зберегти плейлист офлайн")
     }
 
@@ -391,7 +289,7 @@ struct AppPlayerView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 6)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.budby)
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.vertical, 8)
         }
@@ -417,7 +315,7 @@ struct AppPlayerView: View {
                 .frame(width: size + 10, height: size + 10)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.budby)
         .help(on ? "Прибрати з вподобаних" : "Вподобати в YouTube Music")
     }
 
@@ -425,11 +323,7 @@ struct AppPlayerView: View {
         let on = player.current?.id == t.id
         return Button { player.play(t, in: list) } label: {
             HStack(spacing: 8) {
-                AsyncImage(url: t.thumbnail) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
-                    Color.white.opacity(0.06)
-                }
-                .frame(width: 28, height: 28)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                Artwork(url: t.thumbnail, size: 28)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t.title).font(.system(size: 12, weight: on ? .semibold : .regular)).lineLimit(1)
                     if let a = t.artist { Text(a).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
@@ -445,10 +339,10 @@ struct AppPlayerView: View {
                 }
             }
             .padding(.horizontal, 6).padding(.vertical, 4)
-            .background(on ? Color.white.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .background(on ? Color.white.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: Design.blockRadius, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.budby)
         .overlay(alignment: .trailing) {
             if showHeart { heart(t, size: 11).padding(.trailing, 44) }
         }
@@ -548,14 +442,7 @@ struct MiniPlayer: View {
         case .none: ("Нічого не грає", player.state == .ready ? "▶ — увімкнути твою музику" : nil, nil)
         }
         HStack(spacing: 8) {
-            AsyncImage(url: art) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
-                ZStack {
-                    Color.white.opacity(0.08)
-                    Image(systemName: "music.note").font(.system(size: 11)).foregroundStyle(.tertiary)
-                }
-            }
-            .frame(width: 34, height: 34)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            Artwork(url: art, size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 if let artist { Text(artist).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
@@ -651,7 +538,7 @@ struct VolumeBar: View {
             Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(.secondary)
             extra()
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Design.inset)
     }
 }
 
@@ -672,7 +559,7 @@ struct TransportBar: View {
                 externalBlock(np)
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Design.inset)
     }
 
     // MARK: Budby (YouTube Music / бібліотека)

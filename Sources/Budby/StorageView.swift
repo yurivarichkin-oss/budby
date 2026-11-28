@@ -64,7 +64,7 @@ private func card<C: View>(@ViewBuilder _ c: () -> C) -> some View {
     VStack(alignment: .leading, spacing: 8) { c() }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .block()
 }
 
 private func size(_ b: Int64) -> String {
@@ -99,8 +99,7 @@ private struct AccountsTab: View {
                     Button(player.state == .ready ? "Перепідключити" : "Під'єднати") { YTDLP.resetLogin(); player.connect() }
                         .buttonStyle(.glass)
                     if player.state == .ready {
-                        Button("Від'єднати") { player.disconnect() }
-                            .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
+                        TextAction("Від'єднати") { player.disconnect() }
                     }
                 }
                 Text("Перепідключи, якщо змінив браузер чи акаунт. Офлайн-музика при від'єднанні лишається.")
@@ -116,8 +115,7 @@ private struct AccountsTab: View {
                 }
                 if spotify.isConnected {
                     Text("Повне підключення: плейлисти й пошук у Budby.").font(.system(size: 11)).foregroundStyle(.secondary)
-                    Button("Від'єднати") { spotify.disconnect() }
-                        .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
+                    TextAction("Від'єднати") { spotify.disconnect() }
                 } else {
                     Text("Budby керує застосунком Spotify: трек, кнопки, гучність. Плейлисти й пошук у Budby — з Premium.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -125,7 +123,7 @@ private struct AccountsTab: View {
                         spotify.startFullSetup()
                         DispatchQueue.main.async { face.playerTab = .spotify }   // вкладка з'явиться після зміни стану
                     }
-                        .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
+                        .buttonStyle(.budby).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
                 }
             }
         }
@@ -200,7 +198,7 @@ private struct OfflineManager: View {
             Button(action: back) {
                 Label("Сховище", systemImage: "chevron.left").font(.system(size: 11, weight: .semibold))
             }
-            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .buttonStyle(.budby).foregroundStyle(.secondary)
             sectionTitle("Офлайн-сховище", "Те, що збережено сам — Budby звідси нічого не видаляє.")
             let lists = player.playlists.filter { player.offline.contains($0.id) }
             if lists.isEmpty && player.singleTracks.isEmpty && player.storage.smartCount == 0 {
@@ -217,10 +215,9 @@ private struct OfflineManager: View {
                             .font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Вимкнути") { player.smartDownload = false }
-                        .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
+                    TextAction("Вимкнути") { player.smartDownload = false }
                 }
-                .padding(8).background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+                .padding(8).block()
             }
             if !player.singleTracks.isEmpty {
                 Text("Окремі треки").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 4)
@@ -230,15 +227,15 @@ private struct OfflineManager: View {
                         Text(t.title).font(.system(size: 11)).lineLimit(1)
                         Text(t.artist ?? "").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                         Spacer()
-                        Button { player.toggleSingle(t) } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.plain).foregroundStyle(.secondary).help("Прибрати з офлайну")
+                        Button { player.toggleSingle(t) } label: { Image(systemName: "minus.circle").frame(width: 26, height: 26) }
+                            .buttonStyle(.budby).foregroundStyle(.secondary).help("Прибрати з офлайну")
                     }
                 }
             }
             Button {
                 NSWorkspace.shared.activateFileViewerSelecting([YTDLP.supportDir.appendingPathComponent("tracks")])
             } label: { Label("Показати у Finder", systemImage: "folder").font(.system(size: 11)) }
-                .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 4)
+                .buttonStyle(.budby).foregroundStyle(.secondary).padding(.top, 4)
         }
         .onAppear { player.refreshStorage() }
     }
@@ -262,11 +259,11 @@ private struct OfflineManager: View {
             Menu {
                 Button("Прибрати з офлайну (файли стануть тимчасовими)") { player.removeOffline(p.id, deleteFiles: false) }
                 Button("Прибрати й видалити файли", role: .destructive) { player.removeOffline(p.id, deleteFiles: true) }
-            } label: { Image(systemName: "ellipsis.circle").font(.system(size: 13)) }
+            } label: { Image(systemName: "ellipsis.circle").font(.system(size: 14)).frame(width: 28, height: 28).contentShape(Rectangle()) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
         .padding(8)
-        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .block()
     }
 }
 
@@ -305,8 +302,7 @@ private struct BudbyTab: View {
                 }
                 .toggleStyle(.switch).controlSize(.mini)
                 if needsApproval {
-                    Button("Дозволити в Параметрах → Об'єкти входу") { LoginItem.openSettings() }
-                        .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
+                    TextAction("Дозволити в Параметрах → Об'єкти входу", tint: .orange) { LoginItem.openSettings() }
                 }
             }
             card {
@@ -367,7 +363,7 @@ private struct SettingRow: View {
                     if confirmClear { player.clearCache(); confirmClear = false; RecentSettings.record(.cacheLimit) }
                     else { confirmClear = true }
                 }
-                .buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
+                .buttonStyle(.budby).font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(confirmClear ? .orange : .secondary)
                 .disabled(player.storage.cacheBytes == 0)
             }
@@ -401,7 +397,7 @@ private struct SettingRow: View {
                         .padding(.vertical, 6)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.budby)
                 }
             }
         case .quality:

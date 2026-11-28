@@ -23,8 +23,7 @@ struct SpotifyView: View {
             message("Щось пішло не так", msg) {
                 HStack {
                     Button("Спробувати знову") { lib.connect() }.buttonStyle(.glass)
-                    Button("Назад до пульта") { lib.backToRemote() }
-                        .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
+                    TextAction("Назад до пульта") { lib.backToRemote() }
                 }
             }
         case .ready:
@@ -64,8 +63,9 @@ struct SpotifyView: View {
                     if !query.isEmpty {
                         Button { lib.openSearch(query) } label: {
                             Image(systemName: "arrow.up.right.circle.fill").font(.system(size: 13)).foregroundStyle(mint)
+                                .frame(width: 26, height: 26)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.budby)
                         .help("Відкрити пошук у Spotify")
                     }
                 }
@@ -74,8 +74,7 @@ struct SpotifyView: View {
                 Text("Пошук відкриється в застосунку Spotify")
                     .font(.system(size: 10)).foregroundStyle(.tertiary)
             }
-            Button("Є Spotify Premium? Підключити повністю") { lib.startFullSetup() }
-                .buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
+            TextAction("Є Spotify Premium? Підключити повністю") { lib.startFullSetup() }
                 .padding(.top, 2)
         }
     }
@@ -100,7 +99,7 @@ struct SpotifyView: View {
             Button("Відкрити Spotify for Developers") {
                 NSWorkspace.shared.open(URL(string: "https://developer.spotify.com/dashboard")!)
             }
-            .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
+            .buttonStyle(.budby).font(.system(size: 11, weight: .semibold)).foregroundStyle(mint)
             HStack {
                 TextField("Client ID", text: $clientID)
                     .textFieldStyle(.plain).font(.system(size: 12, design: .monospaced))
@@ -145,6 +144,8 @@ struct SpotifyView: View {
                 } label: {
                     Label(lib.selected?.title ?? "Плейлист", systemImage: "music.note.list")
                         .font(.system(size: 12, weight: .semibold))
+                        .frame(minHeight: 28)
+                        .contentShape(Rectangle())
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 Spacer()
@@ -163,8 +164,9 @@ struct SpotifyView: View {
                     }
                 if !query.isEmpty {
                     Button { query = ""; lib.clearOnline() } label: {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.tertiary)
-                    }.buttonStyle(.plain)
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(.tertiary)
+                            .frame(width: 24, height: 24)
+                    }.buttonStyle(.budby)
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -175,7 +177,7 @@ struct SpotifyView: View {
                     if searching { results } else { ForEach(lib.tracks) { row($0, fromLibrary: true) } }
                 }
             }
-            .frame(height: face.nowPlaying?.appPlayer == "Spotify" ? 110 : 260)
+            .frame(maxHeight: .infinity)
         }
     }
 
@@ -202,7 +204,7 @@ struct SpotifyView: View {
                 Label("Шукати в Spotify", systemImage: "magnifyingglass")
                     .font(.system(size: 11, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 6)
             }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).padding(.vertical, 8)
+            .buttonStyle(.budby).glassEffect(.regular.interactive(), in: .capsule).padding(.vertical, 8)
         }
     }
 
@@ -219,11 +221,7 @@ struct SpotifyView: View {
         let on = face.nowPlaying?.appPlayer == "Spotify" && face.nowPlaying?.title == t.title
         return Button { lib.play(t, fromLibrary: fromLibrary) } label: {
             HStack(spacing: 8) {
-                AsyncImage(url: t.thumbnail) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
-                    Color.white.opacity(0.06)
-                }
-                .frame(width: 28, height: 28)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                Artwork(url: t.thumbnail, size: 28)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t.title).font(.system(size: 12, weight: on ? .semibold : .regular)).lineLimit(1)
                     if let a = t.artist { Text(a).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
@@ -236,10 +234,10 @@ struct SpotifyView: View {
                 }
             }
             .padding(.horizontal, 6).padding(.vertical, 4)
-            .background(on ? Color.white.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .background(on ? Color.white.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: Design.blockRadius, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.budby)
     }
 }
 
@@ -288,8 +286,8 @@ struct OnboardingView: View {
             .padding(12)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+        .buttonStyle(.budby)
+        .block(glass: true)
         .disabled(connected || busy)
     }
 }

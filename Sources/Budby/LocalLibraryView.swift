@@ -43,8 +43,8 @@ struct LocalLibraryView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button("Знайти музику автоматично") { local.scanAutomatically() }.buttonStyle(.glassProminent)
             Button("Додати папку…") { local.addFolder() }.buttonStyle(.glass)
-            Button("або під'єднати YouTube Music") { player.connect() }
-                .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 4)
+            TextAction("або під'єднати YouTube Music") { player.connect() }
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 10)
     }
@@ -115,7 +115,7 @@ struct LocalLibraryView: View {
                     }
                 }
             }
-            .frame(height: player.current == nil ? 230 : 150)
+            .frame(maxHeight: .infinity)
         }
     }
 
@@ -144,7 +144,7 @@ struct LocalLibraryView: View {
             }
         }
         .padding(.horizontal, 6).padding(.vertical, 4)
-        .background(on ? Color.white.opacity(0.1) : Color.white.opacity(0.001), in: RoundedRectangle(cornerRadius: 7))
+        .background(on ? Color.white.opacity(0.1) : Color.white.opacity(0.001), in: RoundedRectangle(cornerRadius: Design.blockRadius, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture { player.play(t, in: list) }
         .contextMenu {
@@ -152,16 +152,7 @@ struct LocalLibraryView: View {
         }
     }
 
-    private func art(_ url: URL?, _ size: CGFloat) -> some View {
-        AsyncImage(url: url) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
-            ZStack {
-                Color.white.opacity(0.06)
-                Image(systemName: "music.note").font(.system(size: size * 0.35)).foregroundStyle(.tertiary)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.2, style: .continuous))
-    }
+    private func art(_ url: URL?, _ size: CGFloat) -> some View { Artwork(url: url, size: size) }
 
     private func icon(_ s: String, _ size: CGFloat, on: Bool = false, action: @escaping () -> Void) -> some View {
         ZStack {

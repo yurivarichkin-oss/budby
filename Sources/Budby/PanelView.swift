@@ -11,15 +11,14 @@ final class PanelState: ObservableObject {
     var extrasOpen = false
     var appTab = false
 
-    static func cardHeight(extras: Bool, appTab: Bool) -> CGFloat {
-        Layout.card.height + (extras ? 150 : 0) + (appTab ? 150 : 0)
-    }
+    /// Розмір панелі сталий — однаковий на всіх вкладках, у налаштуваннях і на першому запуску.
+    static func cardHeight(extras: Bool = false, appTab: Bool = false) -> CGFloat { Layout.card.height }
 }
 
 enum Layout {
-    static let panelSize = CGSize(width: 360, height: 910)
-    static let card = CGSize(width: 312, height: 550)
-    static let cardRadius: CGFloat = 32
+    static let panelSize = CGSize(width: 360, height: 760)
+    static let card = CGSize(width: 312, height: 700)
+    static let cardRadius: CGFloat = Design.cardRadius
     /// Відступ міні-плеєра від країв картки (збоку й знизу однаковий — тоді кути концентричні).
     static let miniInset: CGFloat = 10
     static let trayFace = CGSize(width: 30, height: 18)
@@ -44,8 +43,7 @@ struct PanelView: View {
     @State private var showExtras = false
 
     private var expandedCard: CGSize {
-        CGSize(width: Layout.card.width,
-               height: PanelState.cardHeight(extras: false, appTab: face.playerTab != .browser || !onboarded || showSettings))
+        Layout.card
     }
 
     var body: some View {
@@ -161,6 +159,7 @@ struct PanelView: View {
             if !onboarded {
                 OnboardingView(player: player, spotify: spotify, face: face) { onboarded = true }
                     .padding(.horizontal, 22)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else if showSettings {
                 SettingsView(player: player, spotify: spotify, face: face) {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showSettings = false }
@@ -182,12 +181,12 @@ struct PanelView: View {
                     }
                 }
                 .padding(.horizontal, 22)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .transition(.opacity)
             }
 
             listenStatus.padding(.horizontal, 22)
 
-            if !showSettings { Spacer(minLength: 0) }   // у налаштуваннях місце займає їхній скрол
 
             let showMini = showSettings || !onboarded || !MiniPlayer.mainPlayerVisible(face, player)
             let tabsShown = onboarded && !showSettings
@@ -256,9 +255,7 @@ struct PanelView: View {
         case .failed(let msg):
             VStack(alignment: .leading, spacing: 4) {
                 Text("⚠ \(msg)").font(.system(size: 11)).foregroundStyle(.orange)
-                Button("Відкрити налаштування доступу") { Listener.openPrivacySettings() }
-                    .buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                TextAction("Відкрити налаштування доступу", tint: .accentColor) { Listener.openPrivacySettings() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -268,7 +265,7 @@ struct PanelView: View {
         Button { face.react(options) } label: {
             Text(title).font(.system(size: 11)).padding(.horizontal, 8).padding(.vertical, 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.budby)
         .glassEffect(.regular.interactive(), in: .capsule)
     }
 
@@ -278,7 +275,7 @@ struct PanelView: View {
                 .font(.system(size: big ? 26 : 18, weight: .semibold))
                 .frame(width: big ? 52 : 36, height: big ? 52 : 36)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.budby)
     }
 
     private func moodChip(_ m: Mood) -> some View {
@@ -291,7 +288,7 @@ struct PanelView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.budby)
         .glassEffect(on ? .regular.tint(m.style.color.opacity(0.45)).interactive() : .regular.interactive(),
                      in: .capsule)
     }
