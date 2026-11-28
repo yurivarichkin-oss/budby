@@ -27,6 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--update-now") {
             Task { await updater.check(); await updater.install() }
         }
+        // і для yt-dlp: Budby --update-ytdlp-now
+        if CommandLine.arguments.contains("--update-ytdlp-now") {
+            Task { await updater.updateYTDLP() }
+        }
         tray = TrayController(face: face, player: player, spotify: spotify, local: local, sleep: sleep, lyrics: lyrics,
                               updater: updater)
         // перший запуск — після пробудження робот сам показує, звідки слухати музику

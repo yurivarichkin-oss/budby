@@ -1,6 +1,7 @@
 /// Англійський переклад інтерфейсу: український текст → англійський.
 enum English {
     static let strings: [String: String] = [
+        "Не вдалось завантажити оновлення": "Couldn't download the update",
         "Оновлення": "Updates",
         "Budby %@ · yt-dlp %@": "Budby %@ · yt-dlp %@",
         "Доступна версія %@": "Version %@ is available",

@@ -100,7 +100,11 @@ final class Updater: ObservableObject {
             state = .installing
             let staged = try await Task.detached { try Self.stage(dmg: dmg, next: target) }.value
             Self.relaunch(replacing: target, with: staged)
-            NSApp.terminate(nil)
+            // завершуємось поза цією async-задачею: інакше вихід (з анімацією вимкнення) чекав би
+            // на головний потік, який зайнятий самою задачею, — взаємне блокування
+            // через цикл подій (як «Вийти» з меню), а не через чергу головного потоку: анімація вимкнення
+            // сама завершується блоком цієї черги, і вкладений у неї вихід ніколи б його не дочекався
+            RunLoop.main.perform(inModes: [.default]) { NSApp.terminate(nil) }
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -157,24 +161,32 @@ final class Updater: ObservableObject {
         var errorDescription: String? { if case .message(let m) = self { m } else { nil } }
     }
 
+    /// Звичайне системне завантаження файлу (швидко); прогрес читаємо кілька разів на секунду.
     private func download(_ url: URL, progress: Bool = true) async throws -> URL {
-        let (bytes, response) = try await URLSession.shared.bytes(from: url)
-        let total = Double(response.expectedContentLength)
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("budby-\(UUID().uuidString)-\(url.lastPathComponent)")
-        FileManager.default.createFile(atPath: file.path, contents: nil)
-        let h = try FileHandle(forWritingTo: file)
-        defer { try? h.close() }
-        var buf = Data(); buf.reserveCapacity(1 << 20)
-        var done = 0.0
-        for try await b in bytes {
-            buf.append(b)
-            if buf.count >= 1 << 20 {
-                try h.write(contentsOf: buf); done += Double(buf.count); buf.removeAll(keepingCapacity: true)
-                if progress, total > 0 { state = .downloading(done / total) }
+        let dst = FileManager.default.temporaryDirectory.appendingPathComponent("budby-\(UUID().uuidString)-\(url.lastPathComponent)")
+        var task: URLSessionDownloadTask?
+        let ticker = progress ? Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let t = task, t.countOfBytesExpectedToReceive > 0 else { return }
+                self?.state = .downloading(Double(t.countOfBytesReceived) / Double(t.countOfBytesExpectedToReceive))
             }
+        } : nil
+        defer { ticker?.invalidate() }
+        return try await withCheckedThrowingContinuation { cont in
+            let t = URLSession.shared.downloadTask(with: url) { tmp, response, error in
+                if let error { cont.resume(throwing: error); return }
+                guard let tmp, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    cont.resume(throwing: Failure.message(L("Не вдалось завантажити оновлення"))); return
+                }
+                do {
+                    // тимчасовий файл зникне після виходу з цього блоку — переносимо одразу
+                    try FileManager.default.moveItem(at: tmp, to: dst)
+                    cont.resume(returning: dst)
+                } catch { cont.resume(throwing: error) }
+            }
+            task = t
+            t.resume()
         }
-        try h.write(contentsOf: buf)
-        return file
     }
 
     nonisolated private static func json(_ s: String) async throws -> [String: Any] {
